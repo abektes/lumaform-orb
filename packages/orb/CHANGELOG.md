@@ -14,6 +14,7 @@ Changes land under `[Unreleased]` as they merge; [docs/RELEASING.md](https://git
 - `scrolldome`, `mosaic`, `kaliset`, `inkmarble`, `truchet`, `caustics`, `lavalamp` and `beads` keep their pattern. Each averaged two opposing rotations, which flattened it into stripes (or one giant bead) within 20 to 80 seconds.
 - `caustics`, `quantplasma`, `quanttorus`, `inkmarble`, `lavalamp`, `radar`, `harmonograph`, `truchet`, `veil`, `beads`, `ledbox` and `nacre` no longer jump when an internal phase wraps.
 - `kaliset` no longer goes blank for about half of every 27-second cycle.
+- The halo around thirteen ball engines breathes with the ball and fades out softly. It kept a fixed size and ended in a hard edge, so a ball breathing in left a coloured ring around it.
 - `lavalamp` draws its blobs as blobs. Its mask was inverted, so they were dark holes in a bright sphere.
 
 ### Changed
