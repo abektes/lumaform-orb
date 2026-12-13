@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD } from '../core/surface-motion.js';
 
 // Nacre — mother-of-pearl contour bands, each layer its own hue.
 //
@@ -277,8 +278,8 @@ export function createNacreEngine({ scene, camera, params }) {
         // Fresnel early: the band hue shifts with grazing view angles.
         float fresnel = pow(1.0 - clamp(dot(p, -rd), 0.0, 1.0), 2.6);
 
-        // Contour bands sliding along the heightfield. uFlowPhase wraps at
-        // 1.0 to match the fract/floor lattice it feeds.
+        // Contour bands sliding along the heightfield. uFlowPhase wraps at a
+        // whole number of bands that is also a whole number of hue turns.
         float bc = h * uBandScale - uFlowPhase;
 
         // Chromatic split: the seam sampled at three offsets, one per channel.
@@ -291,7 +292,7 @@ export function createNacreEngine({ scene, camera, params }) {
         // Per-layer hue: each band index picks its own cosine-palette colour,
         // drifted slowly by the iris phase and pushed by grazing angles.
         float bandId = floor(bc);
-        float layerHue = fract(bandId * 0.61803 + uIrisPhase * 0.02 + fresnel * uViewShift);
+        float layerHue = fract(bandId * 55.0 / 89.0 + uIrisPhase * 0.02 + fresnel * uViewShift);
         vec3 hue = vec3(0.5) + vec3(0.5) * cos(6.2831853 * (
           layerHue * uIrisScale + vec3(0.0, 0.33, 0.67)));
 
@@ -465,15 +466,14 @@ export function createNacreEngine({ scene, camera, params }) {
 
       material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', 0.15);
       material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', -0.1);
-      material.uniforms.uBoilPhase.value = phaseTracker.phase(
-        'boil',
-        currentParams.boilRate
-      );
-      // fract/floor lattice consumer -> period 1.0, never TAU.
+      material.uniforms.uBoilPhase.value = phaseTracker.phase('boil', currentParams.boilRate, LONG_PERIOD);
+      // A fract/floor lattice needs whole steps; 89 of them also bring every
+      // band back to its own hue (55/89 turns each, near the golden ratio).
+      // Wrapping at 1 recoloured every band at once.
       material.uniforms.uFlowPhase.value = phaseTracker.phase(
         'flow',
         currentParams.flowRate,
-        1.0
+        89.0
       );
       // Consumed as ph * 0.02 inside fract() -> period 1 / 0.02 keeps the
       // wrap invisible.

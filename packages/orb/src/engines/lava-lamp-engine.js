@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Lava Lamp — soft metaballs merging and splitting over the sphere.
 //
@@ -98,7 +99,7 @@ export function createLavaLampEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -161,11 +162,7 @@ export function createLavaLampEngine({ scene, camera, params }) {
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
 
-        float ca = cos(uDriftPhase), sa = sin(uDriftPhase);
-        vec3 layerA = vec3(domain.x * ca - domain.y * sa, domain.x * sa + domain.y * ca, domain.z);
-        float cb = cos(uCounterPhase), sb = sin(uCounterPhase);
-        vec3 layerB = vec3(domain.x * cb + domain.z * sb, domain.y, -domain.x * sb + domain.z * cb);
-        vec2 q = mix(layerA, layerB, 0.5).xy;
+        vec2 q = driftPlane(domain, uDriftPhase, uCounterPhase);
 
         // Five blobs on hash-seeded Lissajous orbits — stable, no popping.
         float field = 0.0;
@@ -175,8 +172,8 @@ export function createLavaLampEngine({ scene, camera, params }) {
           float h1 = hash13(vec3(fi, 1.7, 9.1));
           float h2 = hash13(vec3(fi, 4.3, 2.9));
           vec2 c = uBlobSpread * 1.0 * vec2(
-            sin(uGooPhase * (0.55 + h1 * 0.5) + h1 * 6.2831853),
-            sin(uGooPhase * (0.45 + h2 * 0.5) + h2 * 6.2831853));
+            sin(uGooPhase * centi(0.55 + h1 * 0.5) + h1 * 6.2831853),
+            sin(uGooPhase * centi(0.45 + h2 * 0.5) + h2 * 6.2831853));
           // Bias the cluster into the visible dome (the studio frames the
           // upper hemisphere; the equator sits at the panel crop line).
           c.y += 0.38;
@@ -185,10 +182,10 @@ export function createLavaLampEngine({ scene, camera, params }) {
           field += (rad * rad) / (dot(dv, dv) + 0.02);
         }
 
-        // Gel body: denser deeper in; crest glint where the field crests.
+        // Gel body: denser deeper in.
         // Threshold above 1 so five simultaneous blobs stay distinct: a lone
         // blob crests well past it, a scattered pair does not.
-        float inside = 1.0 - smoothstep(1.5 - uFieldSharp, 1.5 + uFieldSharp, field);
+        float inside = smoothstep(1.5 - uFieldSharp, 1.5 + uFieldSharp, field);
         float depth = clamp((field - 1.5) * 0.5, 0.0, 1.0);
         vec3 lin1 = max(uColorGel, vec3(0.0));
         vec3 lin2 = max(uColorGelDeep, vec3(0.0));
@@ -200,7 +197,9 @@ export function createLavaLampEngine({ scene, camera, params }) {
         float terminator = 0.3 + 0.7 * lambert;
 
         vec3 col = oklabMix(uColorGelDeep * 0.12, gel * terminator, inside);
-        col += uColorSpec * pow(clamp(field - 2.0, 0.0, 2.0) * 0.6, 2.0) * inside * 0.8;
+        // The glint sits where the key light reflects. Driven by the field it
+        // covered most of every blob, because the field runs far past its crest.
+        col += uColorSpec * pow(max(dot(p, normalize(lightDir - rd)), 0.0), 40.0) * inside * 0.6;
         col += uRimColor * fresnel * uRim;
         col += lin1 * uPulse * 0.15;
 
@@ -297,9 +296,9 @@ export function createLavaLampEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uGooPhase.value = phaseTracker.phase('goo', currentParams.gooRate);
-      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin);
-      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin);
+      material.uniforms.uGooPhase.value = phaseTracker.phase('goo', currentParams.gooRate, LONG_PERIOD);
+      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin, LONG_PERIOD);
+      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin, LONG_PERIOD);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);
       material.uniforms.uPulse.value = pulseValue;

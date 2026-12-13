@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD } from '../core/surface-motion.js';
 
 // Harmonograph — a damped pendulum trace, drawn in ink.
 //
@@ -246,7 +247,7 @@ export function createHarmonographEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftRate);
+      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftRate, LONG_PERIOD);
       material.uniforms.uSpinPhase.value = phaseTracker.phase('spin', currentParams.spinRate);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);

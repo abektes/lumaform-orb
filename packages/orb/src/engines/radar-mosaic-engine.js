@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Radar Mosaic — a weather-radar readout wrapped over the orb: a grid of
 // rounded pixels, each showing a quantized precipitation-intensity class
@@ -131,7 +132,7 @@ export function createRadarMosaicEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       // Hash without sine: a fract/dot construction that keeps its
       // distribution at large coordinates, which the warped cell
       // domain here does reach.
@@ -239,8 +240,8 @@ export function createRadarMosaicEngine({ scene, camera, params }) {
         // Domain warp: two value-noise lookups bend the lattice so the
         // cell edges wobble like a chart drawn on a living surface.
         domain2 += uWarpAmp * vec2(
-          vnoise(vec3(domain2 * 0.8, uSweepPhase * 0.1)),
-          vnoise(vec3(domain2 * 0.8 + 5.2, uSweepPhase * 0.1)));
+          vnoise(vec3(domain2 * 0.8, 0.0) + noiseLoop(uSweepPhase * 0.07)),
+          vnoise(vec3(domain2 * 0.8 + 5.2, 0.0) + noiseLoop(uSweepPhase * 0.07)));
 
         vec2 id = floor(domain2);
         vec2 cellCenter = id + 0.5;
@@ -258,7 +259,7 @@ export function createRadarMosaicEngine({ scene, camera, params }) {
         // Precipitation intensity: a front sweeps the ball (the sine) with
         // value noise roughening it, then gamma shapes the class spread.
         float intensity = 0.5 + 0.5 * sin(uSweepPhase * 1.5 + cellCenter.x * 0.35 + cellCenter.y * 0.55);
-        intensity = intensity * 0.6 + 0.4 * vnoise(vec3(cellCenter * 0.5, uSweepPhase * 0.05));
+        intensity = intensity * 0.6 + 0.4 * vnoise(vec3(cellCenter * 0.5, 0.0) + noiseLoop(uSweepPhase * 0.03));
         intensity = pow(clamp(intensity, 0.0, 1.0), uCurve);
 
         // Twinkle: per-cell echoes flicker. The phase wraps at TAU, so the
@@ -447,7 +448,7 @@ export function createRadarMosaicEngine({ scene, camera, params }) {
       phaseTracker.advance(time);
 
       material.uniforms.uSpinPhase.value = phaseTracker.phase('spin', currentParams.spinRate);
-      material.uniforms.uSweepPhase.value = phaseTracker.phase('sweep', currentParams.sweepRate);
+      material.uniforms.uSweepPhase.value = phaseTracker.phase('sweep', currentParams.sweepRate, LONG_PERIOD);
       material.uniforms.uTwinklePhase.value = phaseTracker.phase('twinkle', currentParams.twinkleRate);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);

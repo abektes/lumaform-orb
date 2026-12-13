@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Quant Torus — chunky quantized plasma flowing around a raymarched torus.
 //
@@ -97,7 +98,7 @@ export function createQuantTorusEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -228,7 +229,7 @@ export function createQuantTorusEngine({ scene, camera, params }) {
         vec2 pq = floor(domain) + 0.5;
         float val = sin(pq.x * 0.55 + uPlasmaPhase)
           + sin(pq.y * 0.75 - uPlasmaPhase * 0.7)
-          + uPlasmaAmp * vnoise(vec3(pq * 0.22 * uPatternScale, uPlasmaPhase * 0.12));
+          + uPlasmaAmp * vnoise(vec3(pq * 0.22 * uPatternScale, 0.0) + noiseLoop(uPlasmaPhase * 0.08));
         val = val / (2.0 + uPlasmaAmp) * 0.5 + 0.5;
 
         float v = floor(val * uLevels) / max(uLevels - 1.0, 1.0);
@@ -291,7 +292,7 @@ export function createQuantTorusEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uPlasmaPhase.value = phaseTracker.phase('plasma', currentParams.plasmaRate);
+      material.uniforms.uPlasmaPhase.value = phaseTracker.phase('plasma', currentParams.plasmaRate, LONG_PERIOD);
       material.uniforms.uSpinPhase.value = phaseTracker.phase('spin', currentParams.spinRate);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);

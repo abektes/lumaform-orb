@@ -235,9 +235,9 @@ export function createPrismVeilEngine({ scene, camera, params }) {
         float v = clamp((h0 * 0.75 + 0.5 - 0.5) * uContrast + 0.5, 0.0, 1.0);
 
         // Interference colour: a cosine spectral sweep over thickness. The
-        // shift phase slides the spectrum; period 1 because of the TAU inside.
-        float thickness = uThickness * (0.35 + 0.65 * v) + uShiftPhase;
-        vec3 irid = 0.5 + 0.5 * cos(6.2831853 * (thickness * uFrequency * vec3(1.0, 0.85, 0.7) + vec3(0.0, 0.33, 0.67)));
+        // shift phase slides the spectrum.
+        float thickness = uThickness * (0.35 + 0.65 * v);
+        vec3 irid = 0.5 + 0.5 * cos(6.2831853 * ((thickness * uFrequency + uShiftPhase) * vec3(1.0, 0.85, 0.7) + vec3(0.0, 0.33, 0.67)));
         irid = pow(irid, vec3(1.25));
 
         vec3 lin1 = max(uColor1, vec3(0.0));
@@ -387,8 +387,8 @@ export function createPrismVeilEngine({ scene, camera, params }) {
       material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin);
       material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
-      // cos(TAU * (t + shift)): the shift term is periodic in [0, 1).
-      material.uniforms.uShiftPhase.value = phaseTracker.phase('shift', 0.05, 1.0);
+      // Read at 1, 0.85 and 0.7 turns per unit; 100 is whole turns of all three.
+      material.uniforms.uShiftPhase.value = phaseTracker.phase('shift', 0.05 * currentParams.filmFrequency, 100.0);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);
       material.uniforms.uPulse.value = pulseValue;
       material.uniforms.uPointer.value.copy(pointer);

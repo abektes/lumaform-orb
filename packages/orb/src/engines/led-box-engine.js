@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // LED Box — an LED tile wall wrapped on a raymarched rounded cube.
 //
@@ -96,7 +97,7 @@ export function createLedBoxEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -196,8 +197,8 @@ export function createLedBoxEngine({ scene, camera, params }) {
         // Flowing blobs: two octaves of value noise advected by churn and
         // drift, sampled at tile centres so a whole tile lights at once.
         vec3 cc = (id + 0.5) * (span / uCells);
-        float n = vnoise(cc * uBlobScale * 0.9 + vec3(uDriftPhase * 0.35, uChurnPhase * 0.5, uDriftPhase * 0.2));
-        n = 0.65 * n + 0.35 * vnoise(cc * uBlobScale * 1.9 - vec3(uChurnPhase * 0.4));
+        float n = vnoise(cc * uBlobScale * 0.9 + noiseLoop(uDriftPhase * 0.27) + noiseLoop(uChurnPhase * 0.33).yxz);
+        n = 0.65 * n + 0.35 * vnoise(cc * uBlobScale * 1.9 - noiseLoop(uChurnPhase * 0.46).yzx);
         float lit = smoothstep(uCoverage - 0.045, uCoverage + 0.045, n * 0.5 + 0.5);
 
         // Confetti: a stable per-tile random subset blinks on a wrapped slot
@@ -264,8 +265,8 @@ export function createLedBoxEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uChurnPhase.value = phaseTracker.phase('churn', currentParams.churnRate);
-      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftRate);
+      material.uniforms.uChurnPhase.value = phaseTracker.phase('churn', currentParams.churnRate, LONG_PERIOD);
+      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftRate, LONG_PERIOD);
       material.uniforms.uTwinklePhase.value = phaseTracker.phase('twinkle', currentParams.twinkleRate, 1.0);
       material.uniforms.uSpinPhase.value = phaseTracker.phase('spin', currentParams.spinRate);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);

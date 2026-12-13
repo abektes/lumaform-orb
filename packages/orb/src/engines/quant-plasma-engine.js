@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Quant Plasma — a lit plasma dome quantized to chunky two-tone pixels.
 //
@@ -94,7 +95,7 @@ export function createQuantPlasmaEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -199,7 +200,7 @@ export function createQuantPlasmaEngine({ scene, camera, params }) {
         float val = sin(q.x * 5.5 + uPlasmaPhase)
           + sin(q.y * 4.6 - uPlasmaPhase * 0.8)
           + sin((q.x + q.y) * 3.4 + uPlasmaPhase * 0.6)
-          + uPlasmaAmp * vnoise(vec3(q * uPatternScale * 2.2, uPlasmaPhase * 0.15));
+          + uPlasmaAmp * vnoise(vec3(q * uPatternScale * 2.2, 0.0) + noiseLoop(uPlasmaPhase * 0.10));
         val = val / (3.0 + uPlasmaAmp) * 0.5 + 0.5;
 
         // Posterize to uLevels steps, then ramp ink -> paper in OKLab. The
@@ -351,10 +352,7 @@ export function createQuantPlasmaEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uPlasmaPhase.value = phaseTracker.phase(
-        'plasma',
-        currentParams.plasmaRate
-      );
+      material.uniforms.uPlasmaPhase.value = phaseTracker.phase('plasma', currentParams.plasmaRate, LONG_PERIOD);
       material.uniforms.uSpinPhase.value = phaseTracker.phase('spin', currentParams.spinRate);
       material.uniforms.uBreathePhase.value = phaseTracker.phase(
         'breathe',
