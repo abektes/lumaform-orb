@@ -134,6 +134,35 @@ try {
         + (result.unreachable.length ? `, missing: ${result.unreachable.join(', ')}` : ''));
     ok('no engine factory leaks onto the root barrel', result.factoryOnRoot === false);
   }
+
+  // --- compile a strict TypeScript consumer ---
+
+  // Types resolve through the exports map separately from the code, so every
+  // import above can pass while a TypeScript app fails on its first line.
+  run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', 'typescript@5'], scratch);
+  writeFileSync(join(scratch, 'consumer.ts'), `
+    import { createOrb } from '${PACKAGE}';
+    import { nebula } from '${PACKAGE}/engines';
+    import { createAudioInput, createLevelFollower, rmsFromTimeDomain } from '${PACKAGE}/audio';
+    const orb = createOrb(document.body, { engines: { nebula } });
+    const mic = createAudioInput({ attack: 0.4 });
+    const started: Promise<boolean> = mic.startMic();
+    orb.setAudioSource(mic);
+    const level: number = createLevelFollower().push(rmsFromTimeDomain(new Uint8Array(8)));
+    // @ts-expect-error a follower is not an audio source; proves these are not 'any'
+    orb.setAudioSource(createLevelFollower());
+    export { started, level };
+  `);
+  for (const [resolution, module] of [['bundler', 'esnext'], ['nodenext', 'nodenext']]) {
+    let errors = '';
+    try {
+      run('npx', ['--no-install', 'tsc', '--noEmit', '--strict', '--target', 'es2022',
+        '--module', module, '--moduleResolution', resolution, 'consumer.ts'], scratch);
+    } catch (error) {
+      errors = String(error.stdout || error.stderr || error).slice(0, 600);
+    }
+    ok(`a strict TypeScript consumer compiles (${resolution})`, errors === '', errors);
+  }
 } finally {
   rmSync(scratch, { recursive: true, force: true });
   // npm pack writes into the workspace when --pack-destination is ignored by an
