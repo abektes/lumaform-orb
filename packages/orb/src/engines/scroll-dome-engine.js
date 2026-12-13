@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Scroll Dome — ornate scrollwork curling over a rolling sphere.
 //
@@ -91,7 +92,7 @@ export function createScrollDomeEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -154,11 +155,7 @@ export function createScrollDomeEngine({ scene, camera, params }) {
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole)) * uScale;
 
-        float ca = cos(uDriftPhase), sa = sin(uDriftPhase);
-        vec3 layerA = vec3(domain.x * ca - domain.y * sa, domain.x * sa + domain.y * ca, domain.z);
-        float cb = cos(uCounterPhase), sb = sin(uCounterPhase);
-        vec3 layerB = vec3(domain.x * cb + domain.z * sb, domain.y, -domain.x * sb + domain.z * cb);
-        vec2 q = mix(layerA, layerB, 0.5).xy;
+        vec2 q = driftPlane(domain, uDriftPhase, uCounterPhase);
 
         // Interlocked scroll curves: each axis warps the other; the uZoom
         // fold sharpens the interference into filigree.
@@ -276,8 +273,8 @@ export function createScrollDomeEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.swirlRate);
-      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin);
+      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.swirlRate, LONG_PERIOD);
+      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin, LONG_PERIOD);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);
       material.uniforms.uPulse.value = pulseValue;

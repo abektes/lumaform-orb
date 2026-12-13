@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Luminous Mosaic — a drifting voronoi tessellation of glowing glass cells.
 //
@@ -100,7 +101,7 @@ export function createLuminousMosaicEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       vec3 hash33(vec3 p3) {
         p3 = fract(p3 * vec3(0.1031, 0.1030, 0.0973));
         p3 += dot(p3, p3.yxz + 33.33);
@@ -198,19 +199,8 @@ export function createLuminousMosaicEngine({ scene, camera, params }) {
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole)) * uCellScale;
 
-        // Two drift layers, averaged: cells shear against each other, so the
-        // tessellation keeps renegotiating instead of rigidly rotating.
-        float ca = cos(uDriftPhase), sa = sin(uDriftPhase);
-        vec3 layerA = vec3(
-          domain.x * ca - domain.y * sa,
-          domain.x * sa + domain.y * ca,
-          domain.z);
-        float cb = cos(uCounterPhase), sb = sin(uCounterPhase);
-        vec3 layerB = vec3(
-          domain.x * cb + domain.z * sb,
-          domain.y,
-          -domain.x * sb + domain.z * cb);
-        vec3 cellDomain = mix(layerA, layerB, 0.5) + 13.7;
+        // Two drifts about different axes, so cells keep arriving from a new side.
+        vec3 cellDomain = driftSphere(domain, uDriftPhase, uCounterPhase) + 13.7;
 
         // marchQuality trims the jitter search cost in the nine-cell grid.
         float jitter = mix(0.75, 1.0, clamp(uMarchQuality, 0.0, 1.0));
@@ -364,8 +354,8 @@ export function createLuminousMosaicEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin);
-      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin);
+      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin, LONG_PERIOD);
+      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin, LONG_PERIOD);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
       material.uniforms.uCellPhase.value = phaseTracker.phase('cell', 0.9);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Bead Field — a grid of spherical beads packed over the orb, each swelling
 // and shrinking on its own detuned clock.
@@ -120,7 +121,7 @@ export function createBeadFieldEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       // Hash without sine: a fract/dot construction that keeps its
       // distribution at large coordinates, which the packed lattice
       // domain here does reach.
@@ -194,19 +195,9 @@ export function createBeadFieldEngine({ scene, camera, params }) {
         vec3 tX = normalize(cross(pole, vec3(0.0, 1.0, 0.0) + vec3(0.001)));
         vec3 tY = cross(pole, tX);
 
-        // Tangent domain scaled into the packing lattice, then advected by
-        // two counter-rotating drift layers averaged: the grid shears against
-        // itself instead of rigidly rotating.
+        // Tangent domain scaled into the packing lattice, turned by both drifts.
         vec2 domain2 = vec2(dot(p, tX), dot(p, tY)) * uPackingScale;
-        float ca = cos(uDriftPhase), sa = sin(uDriftPhase);
-        vec2 layerA = vec2(
-          domain2.x * ca - domain2.y * sa,
-          domain2.x * sa + domain2.y * ca);
-        float cb = cos(uCounterPhase), sb = sin(uCounterPhase);
-        vec2 layerB = vec2(
-          domain2.x * cb + domain2.y * sb,
-          -domain2.x * sb + domain2.y * cb);
-        vec2 g = mix(layerA, layerB, 0.5) + 13.7;
+        vec2 g = spin2(domain2, (uDriftPhase - uCounterPhase) * 0.5) + 13.7;
 
         vec2 id = floor(g);
         vec2 gv = fract(g) - 0.5;
@@ -217,15 +208,15 @@ export function createBeadFieldEngine({ scene, camera, params }) {
         // the pulse clock, detuned per cell so nothing sloshes in lockstep.
         vec2 center = vec2((cellRand2 - 0.5) * uJitter * 0.6);
         center += 0.25 * uJitter * vec2(
-          sin(uPulsePhase * (0.7 + cellRand) + cellRand * 6.28),
-          cos(uPulsePhase * (0.9 + cellRand2) + cellRand2 * 6.28));
+          sin(uPulsePhase * centi(0.7 + cellRand) + cellRand * 6.28),
+          cos(uPulsePhase * centi(0.9 + cellRand2) + cellRand2 * 6.28));
 
         float d = length(gv - center);
 
         // Bead radius: each bead swells and shrinks on its own slice of the
         // pulse phase — rate skew from uSkew, size spread from uVary. The
         // clamp keeps a pinprick alive at trough so cells never go empty.
-        float base = uGrow * (0.5 + 0.5 * sin(uPulsePhase * (0.6 + cellRand * uSkew) + cellRand * 6.2831853));
+        float base = uGrow * (0.5 + 0.5 * sin(uPulsePhase * centi(0.6 + cellRand * uSkew) + cellRand * 6.2831853));
         float r = clamp(base * (1.0 + (cellRand - 0.5) * uVary * 2.0), 0.05, 0.48);
 
         // Rim hardness: uEdge is 1..200; higher is a harder bead silhouette.
@@ -400,10 +391,10 @@ export function createBeadFieldEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin);
-      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin);
+      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin, LONG_PERIOD);
+      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin, LONG_PERIOD);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
-      material.uniforms.uPulsePhase.value = phaseTracker.phase('pulse', currentParams.pulseRate);
+      material.uniforms.uPulsePhase.value = phaseTracker.phase('pulse', currentParams.pulseRate, LONG_PERIOD);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);
       material.uniforms.uPulse.value = pulseValue;
       material.uniforms.uPointer.value.copy(pointer);

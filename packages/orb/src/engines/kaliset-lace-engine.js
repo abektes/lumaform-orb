@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Kaliset Lace — orbit-trap filaments from the classic kaliset fold.
 //
@@ -104,7 +105,7 @@ export function createKalisetLaceEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -171,20 +172,10 @@ export function createKalisetLaceEngine({ scene, camera, params }) {
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole)) * uFoldScale;
 
-        float ca = cos(uDriftPhase), sa = sin(uDriftPhase);
-        vec3 layerA = vec3(
-          domain.x * ca - domain.y * sa,
-          domain.x * sa + domain.y * ca,
-          domain.z);
-        float cb = cos(uCounterPhase), sb = sin(uCounterPhase);
-        vec3 layerB = vec3(
-          domain.x * cb + domain.z * sb,
-          domain.y,
-          -domain.x * sb + domain.z * cb);
         // No large offset here: the inversion fold collapses coordinates far
         // from the origin, so kalisets are only sensitive near zero — the
         // domain must stay centred for per-pixel orbits to differ.
-        vec2 z = mix(layerA, layerB, 0.5).xy;
+        vec2 z = driftPlane(domain, uDriftPhase, uCounterPhase);
 
         // The kaliset fold: invert, mirror, reseed. Two traps per orbit —
         // the closest approach to the trap point (crisp threads: an orbit
@@ -344,8 +335,8 @@ export function createKalisetLaceEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin);
-      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin);
+      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin, LONG_PERIOD);
+      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin, LONG_PERIOD);
       material.uniforms.uSeedPhase.value = phaseTracker.phase('seed', 0.23);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
       material.uniforms.uShiftPhase.value = phaseTracker.phase('shift', 0.06, 1.0);

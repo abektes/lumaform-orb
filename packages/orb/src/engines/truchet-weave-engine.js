@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Truchet Weave — a Truchet tiling of glowing arcs that re-threads itself.
 //
@@ -97,7 +98,7 @@ export function createTruchetWeaveEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-
+${SURFACE_MOTION_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -160,18 +161,15 @@ export function createTruchetWeaveEngine({ scene, camera, params }) {
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
 
-        float ca = cos(uDriftPhase), sa = sin(uDriftPhase);
-        vec3 layerA = vec3(domain.x * ca - domain.y * sa, domain.x * sa + domain.y * ca, domain.z);
-        float cb = cos(uCounterPhase), sb = sin(uCounterPhase);
-        vec3 layerB = vec3(domain.x * cb + domain.z * sb, domain.y, -domain.x * sb + domain.z * cb);
-        vec2 q = mix(layerA, layerB, 0.5).xy * uCellScale + 31.7;
+        vec2 q = driftPlane(domain, uDriftPhase, uCounterPhase) * uCellScale + 31.7;
 
         vec2 id = floor(q);
         vec2 f = fract(q);
         float cellRand = hash13(vec3(id, 3.77));
 
         // Orientation: a stable bit, flipped when the slot clock passes.
-        // fract lattice — the flip phase wraps at period 1.
+        // Only the slot's parity matters, so the flip phase wraps at 2. At 1 every
+        // cell that had flipped snapped back together.
         float slot = floor(uFlipPhase + cellRand * 0.61);
         float bit = mod(floor(cellRand * 13.0) + floor(slot), 2.0);
 
@@ -301,10 +299,10 @@ export function createTruchetWeaveEngine({ scene, camera, params }) {
       pulseValue = decay(pulseValue, 5.0, delta);
       phaseTracker.advance(time);
 
-      material.uniforms.uFlipPhase.value = phaseTracker.phase('flip', currentParams.flipRate, 1.0);
+      material.uniforms.uFlipPhase.value = phaseTracker.phase('flip', currentParams.flipRate, 2.0);
       material.uniforms.uFlowPhase.value = phaseTracker.phase('flow', currentParams.flowRate);
-      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin);
-      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin);
+      material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.driftSpin, LONG_PERIOD);
+      material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin, LONG_PERIOD);
       material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);
       material.uniforms.uPulse.value = pulseValue;
