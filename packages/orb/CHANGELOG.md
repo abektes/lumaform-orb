@@ -15,6 +15,10 @@ Changes land under `[Unreleased]` as they merge; [docs/RELEASING.md](https://git
 - `caustics`, `quantplasma`, `quanttorus`, `inkmarble`, `lavalamp`, `radar`, `harmonograph`, `truchet`, `veil`, `beads`, `ledbox` and `nacre` no longer jump when an internal phase wraps.
 - `kaliset` no longer goes blank for about half of every 27-second cycle.
 - The halo around thirteen ball engines breathes with the ball and fades out softly. It kept a fixed size and ended in a hard edge, so a ball breathing in left a coloured ring around it.
+- `ledbox` turns as a solid, where its pattern used to slide over a box that stood still. Its faces no longer show arcs and dead patches, and a higher `coverage` lights more tiles instead of fewer; the default looks the same, but a config that changed it will differ.
+- `quanttorus` carries its pattern round the ring without warping it.
+- `auris` responds to a click, and no longer draws a small ball where its light is.
+- `edgeFade` works on `chladni`, `phyllotaxis`, `harmonograph`, `attractor`, `maurer` and `superbloom`, where it did nothing. Looks saved at the default are unchanged.
 - `lavalamp` draws its blobs as blobs. Its mask was inverted, so they were dark holes in a bright sphere.
 
 ### Changed
