@@ -68,7 +68,9 @@ ok('files does not ship the tests', !pkg.files?.some((f) => /tests?/.test(f)));
 
 // A broken exports map is only discovered on import, which for a consumer is
 // after install. Cheap to check here.
-const targets = Object.entries(pkg.exports ?? {});
+// A target is a path, or a { types, default } pair of them.
+const targets = Object.entries(pkg.exports ?? {}).flatMap(([subpath, target]) =>
+  typeof target === 'string' ? [[subpath, target]] : Object.values(target).map((path) => [subpath, path]));
 ok('declares an exports map', targets.length > 0);
 for (const [subpath, target] of targets) {
   ok(`exports "${subpath}" resolves to a real file`, existsSync(at(target)), target);
