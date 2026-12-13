@@ -13,7 +13,7 @@ npm install @lumaform/orb three
 
 **New here?** The [guide](https://github.com/abektes/lumaform-orb/blob/main/docs/GUIDE.md) goes from a look designed in the studio to an orb in your app, with audio.
 
-Requires [three](https://threejs.org) as a peer, a browser with WebGL2, and Node 20+ to build. Pre-1.0, so a minor release may break the API; see [Status](#status).
+Requires [three](https://threejs.org) as a peer, a browser with WebGL2, and Node 20+ to build. TypeScript declarations are included. Pre-1.0, so a minor release may break the API; see [Status](#status).
 
 ## Quick start
 
@@ -43,7 +43,7 @@ const orb = createOrb(document.querySelector('#orb'), {
 |---|---|---|
 | `engines` | `{}` | Engine id → factory. Import from `@lumaform/orb/engines`. |
 | `config` | `null` | A parsed config object. Decides which engine mounts. |
-| `template` | `null` | `{ engine, config }`, in place of `engines` and `config`. See [States](../../docs/GUIDE.md#6-states). |
+| `template` | `null` | `{ engine, config }`, in place of `engines` and `config`. See [States](https://github.com/abektes/lumaform-orb/blob/main/docs/GUIDE.md#6-states). |
 | `state` | `null` | Name of the state to start in; an unknown name falls back to the config's `initialState`. |
 | `engine` | `null` | Engine id, when there is no config. Falls back to the sole registered engine. |
 | `params`, `global` | `null` | Starting values, merged over schema defaults. |
@@ -53,7 +53,7 @@ const orb = createOrb(document.querySelector('#orb'), {
 | `preserveDrawingBuffer` | `false` | Only needed to read pixels back with `toDataURL`. |
 | `pixelRatio` | device, max 2 | Render density. A config file never sets it. |
 
-The returned orb exposes `start()`, `stop()`, `isRunning`, `setEngine()`, `setParams()`, `loadConfig()`, `setState()`, `state`, `states`, `setAudioSource()`, `dispose()`, and `dropped` — the config keys the engine's schema does not define, which is usually a version mismatch worth surfacing. `setState(name)` eases to a named state from the config and returns `false` for an unknown name; `state` is the current name and `states` lists the names. See [States](../../docs/GUIDE.md#6-states).
+The returned orb exposes `start()`, `stop()`, `isRunning`, `setEngine()`, `setParams()`, `loadConfig()`, `setState()`, `state`, `states`, `setAudioSource()`, `dispose()`, and `dropped` — the config keys the engine's schema does not define, which is usually a version mismatch worth surfacing. `setState(name)` eases to a named state from the config and returns `false` for an unknown name; `state` is the current name and `states` lists the names. See [States](https://github.com/abektes/lumaform-orb/blob/main/docs/GUIDE.md#6-states).
 
 **Defaults are the embed's, not the studio's.** The canvas is sized from the container with a `ResizeObserver`, not from the window; nothing rotates unless you ask; `dispose()` removes the canvas it added and leaves your other children alone. Opt in when you want more:
 
@@ -63,7 +63,7 @@ createOrb(el, { engines: { nebula }, controls: true, autoRotate: true });
 
 ### `OrbRuntime`
 
-The escape hatch, for a host that wants to own its frame loop. It has none: call `advance(delta)` and `render(delta)`, or `tick(delta)` for both, and interleave whatever you like between them. The studio does exactly this — it advances its rehearsal and tween state, calls `advance()`, then either renders its variation grid or calls `render()`.
+The escape hatch, for a host that wants to own its frame loop. It has none: call `advance(delta)` and `render()`, or `tick(delta)` for both, and interleave whatever you like between them. The studio does exactly this — it advances its rehearsal and tween state, calls `advance()`, then either renders its variation grid or calls `render()`.
 
 `mountEngine(type, { params, global, modulation })` takes one engine's parameters, not a store keyed by every engine type.
 
@@ -98,7 +98,7 @@ orb.setAudioSource({ isActive, read }); // read() → loudness 0..1, once per fr
 
 ## Status
 
-What each version contains is in [CHANGELOG.md](CHANGELOG.md). `OrbRuntime` stays on the root export as the escape hatch for hosts that drive their own loop; `createOrb` is the path for everyone else. Before 1.0 a minor release may break the API, and anything under `/internal` may change in any release.
+What each version contains is in the [changelog](https://github.com/abektes/lumaform-orb/blob/main/packages/orb/CHANGELOG.md). `OrbRuntime` stays on the root export as the escape hatch for hosts that drive their own loop; `createOrb` is the path for everyone else. Before 1.0 a minor release may break the API, and anything under `/internal` may change in any release.
 
 Known limitation: a handful of engines still pass an unbounded `time` to a float32 uniform, which quantises motion over multi-day sessions. The periodic terms are fixed by phase accumulation; the remaining cases are aperiodic noise domains that need tileable noise. See `src/core/phase.js`.
 
