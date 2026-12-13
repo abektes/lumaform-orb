@@ -19,13 +19,9 @@ const sourceOf = (file) => readFileSync(new URL(`../src/engines/${file}`, import
 
 // --- every uniform a shader declares, it reads ---
 
-// Known and not yet fixed. The first group are sliders that do nothing. The
-// rest are leftovers no control depends on: there is none, or the engine uses
-// its value in JS.
+// Leftovers no control depends on: there is none, or the engine uses its value
+// in JS. Nothing a slider sets belongs here.
 const KNOWN = {
-  inkmarble: ['uGain', 'uContrast'],
-  lavalamp: ['uGain', 'uContrast', 'uLight'],
-
   caustics: ['uRimColor'],
   nebula: ['uFractalWarpSpeed'],
   aqueous: ['uBreatheSpeed'],
@@ -76,6 +72,31 @@ for (const { id, file } of ENGINE_CATALOG) {
   ok('auris draws only the solid', scene.children.length === 1, `${scene.children.length} objects`);
   engine.dispose();
   ok('auris disposes cleanly', scene.children.length === 0);
+}
+
+// --- wire colour and glow answer at once ---
+
+// Star Polytope never read its glow. Auris baked both into its vertices, so a
+// slider, or a preset of the same shape, left the old colour on screen.
+for (const [id, extra] of [['polytope', {}], ['auris', { archetype: 'nested_hex' }]]) {
+  const scene = new THREE.Scene();
+  const renderer = { getSize: (v) => v.set(800, 600), getPixelRatio: () => 1 };
+  const engine = engines[id]({
+    scene, camera: new THREE.PerspectiveCamera(), renderer, params: { ...getDefaultEngineParams(id), ...extra },
+  });
+  const wire = () => {
+    let color;
+    scene.traverse((o) => { if (o.isLine2) color = o.material.color.clone(); });
+    return color;
+  };
+  engine.setParams({ wireColor: '#ff0000' });
+  const red = wire();
+  ok(`${id}: the wire takes a new colour`, red.r > 0 && red.g === 0 && red.b === 0);
+  engine.setParams({ wireGlow: 0.5 });
+  const dim = wire().r;
+  engine.setParams({ wireGlow: 3.5 });
+  ok(`${id}: and its glow`, Math.abs(wire().r / dim - 7) < 1e-6, `${dim} to ${wire().r}`);
+  engine.dispose();
 }
 
 // --- the solids turn as one ---
