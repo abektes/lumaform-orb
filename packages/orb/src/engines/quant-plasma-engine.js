@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
 import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
+import { SPHERE_CELLS_GLSL } from '../core/sphere-cells.js';
 
 // Quant Plasma — a lit plasma dome quantized to chunky two-tone pixels.
 //
-// The classic four-term plasma field is sampled at pixel-cell centres on
-// the sphere's tangent frame, so posterization lands on a stable world-
-// space lattice instead of crawling with the field. The field posterizes
+// The classic four-term plasma field is sampled at the centres of square
+// pixels wrapped round the ball (a cube-sphere), so posterization lands on a
+// stable lattice instead of crawling with the field. The field posterizes
 // to a handful of levels and ramps ink -> paper in OKLab, giving a
 // print-like dome: flat inks, one soft terminator, no gradients to band.
 //
@@ -95,7 +96,7 @@ export function createQuantPlasmaEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-${SURFACE_MOTION_GLSL}
+${SURFACE_MOTION_GLSL}${SPHERE_CELLS_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -182,25 +183,23 @@ ${SURFACE_MOTION_GLSL}
         vec3 pole = vec3(0.0, 0.0, 1.0);
         vec3 tX = normalize(cross(pole, vec3(0.0, 1.0, 0.0)));
         vec3 tY = cross(pole, tX);
-        vec2 domain2 = vec2(dot(p, tX), dot(p, tY)) * 2.6;
-        float cs = cos(uSpinPhase), sn = sin(uSpinPhase);
-        domain2 = vec2(
-          domain2.x * cs - domain2.y * sn,
-          domain2.x * sn + domain2.y * cs);
+        vec3 dom = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
+        dom.zx = spin2(dom.zx, uSpinPhase);
 
-        // Pixelate: quantize the domain to a lattice, then sample at the
-        // cell centre so posterized regions land on stable, chunky cells.
-        // uCells counts pixels across the whole dome span (5.2 domain units),
-        // matching the original orb spec — not per domain unit.
-        vec2 cellSize = vec2(5.2 / uCells);
-        vec2 q = floor(domain2 / cellSize) * cellSize + cellSize * 0.5;
+        // Pixelate: square cells wrapped round the ball, the pattern sampled
+        // once at each centre so posterized regions land on stable, chunky
+        // pixels. uCells still counts them across the ball's width.
+        float n = floor(uCells * 0.7853982 + 0.5);
+        vec3 at = cubeFace(dom);
+        at.xy = (clamp(floor(at.xy * n), 0.0, n - 1.0) + 0.5) / n;
+        vec3 q = cubeDirection(at) * 2.6;
 
-        // Classic four-term plasma; the noise term keeps the bands organic
-        // instead of pure interference moire.
+        // Classic plasma, on all three axes; the noise term keeps the bands
+        // organic instead of pure interference moire.
         float val = sin(q.x * 5.5 + uPlasmaPhase)
           + sin(q.y * 4.6 - uPlasmaPhase * 0.8)
-          + sin((q.x + q.y) * 3.4 + uPlasmaPhase * 0.6)
-          + uPlasmaAmp * vnoise(vec3(q * uPatternScale * 2.2, 0.0) + noiseLoop(uPlasmaPhase * 0.10));
+          + sin((q.z + q.y) * 3.4 + uPlasmaPhase * 0.6)
+          + uPlasmaAmp * vnoise(q * uPatternScale * 2.2 + noiseLoop(uPlasmaPhase * 0.10));
         val = val / (3.0 + uPlasmaAmp) * 0.5 + 0.5;
 
         // Posterize to uLevels steps, then ramp ink -> paper in OKLab. The

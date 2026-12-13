@@ -1,14 +1,14 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
 import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
+import { SPHERE_CELLS_GLSL } from '../core/sphere-cells.js';
 
-// Radar Mosaic — a weather-radar readout wrapped over the orb: a grid of
+// Radar Mosaic — a weather-radar readout wrapped over the orb: a field of
 // rounded pixels, each showing a quantized precipitation-intensity class
 // swept out by a swirling front, twinkling like returning echoes.
 //
-// The tangent-frame sphere domain (same construction Silk Warp uses) is
-// scaled into a cell lattice, bent by a vortex term (front curvature) and
-// domain-warped by two value-noise lookups, then gridded. Each cell hashes
+// The sphere is turned by a vortex term (front curvature), warped by value
+// noise, then divided into evenly spaced cells all the way round. Each hashes
 // to a presence bit (uSparse drops cells) and reads its intensity off the
 // sweeping front; the intensity is gamma'd and classified into four colours.
 // Sparse-empty and quiet cells fall back to a paper/quiet mix, so the ball
@@ -132,7 +132,7 @@ export function createRadarMosaicEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-${SURFACE_MOTION_GLSL}
+${SURFACE_MOTION_GLSL}${SPHERE_CELLS_GLSL}
       // Hash without sine: a fract/dot construction that keeps its
       // distribution at large coordinates, which the warped cell
       // domain here does reach.
@@ -222,35 +222,44 @@ ${SURFACE_MOTION_GLSL}
         vec3 tX = normalize(cross(pole, vec3(0.0, 1.0, 0.0) + vec3(0.001)));
         vec3 tY = cross(pole, tX);
 
-        // Tangent domain scaled into the cell lattice, then slowly spun.
-        vec2 domain2 = vec2(dot(p, tX), dot(p, tY)) * (uCells * 0.35);
-        float cs = cos(uSpinPhase), ss = sin(uSpinPhase);
-        domain2 = vec2(
-          domain2.x * cs - domain2.y * ss,
-          domain2.x * ss + domain2.y * cs);
+        // The ball's own frame, turned about the vortex axis.
+        float density = uCells * 0.35;
+        vec3 dom = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
+        dom.xy = spin2(dom.xy, uSpinPhase);
 
         // Vortex: the sweep front curves as it travels out from the pole,
         // so the mosaic reads as a swirling weather system, not a clock face.
-        float ang = uVortex * 0.8 * sin(length(domain2) * 1.2 - uSweepPhase);
-        float vc = cos(ang), vs = sin(ang);
-        domain2 = vec2(
-          domain2.x * vc - domain2.y * vs,
-          domain2.x * vs + domain2.y * vc);
+        // It fades with distance: at full strength the same turn covers more
+        // ground further out, and drew the returns there into long streaks.
+        float fromPole = acos(clamp(dom.z, -1.0, 1.0)) * density;
+        dom.xy = spin2(dom.xy, uVortex * 0.8 * sin(fromPole * 1.2 - uSweepPhase) / (1.0 + fromPole * 0.35));
 
-        // Domain warp: two value-noise lookups bend the lattice so the
-        // cell edges wobble like a chart drawn on a living surface.
-        domain2 += uWarpAmp * vec2(
-          vnoise(vec3(domain2 * 0.8, 0.0) + noiseLoop(uSweepPhase * 0.07)),
-          vnoise(vec3(domain2 * 0.8 + 5.2, 0.0) + noiseLoop(uSweepPhase * 0.07)));
+        // Domain warp: value-noise lookups bend the packing so the cells
+        // wobble like a chart drawn on a living surface.
+        vec3 at = dom * density * 0.8;
+        dom = normalize(dom + uWarpAmp / density * vec3(
+          vnoise(at + noiseLoop(uSweepPhase * 0.07)),
+          vnoise(at + 5.2 + noiseLoop(uSweepPhase * 0.07)),
+          vnoise(at + 9.7 + noiseLoop(uSweepPhase * 0.07))));
 
-        vec2 id = floor(domain2);
-        vec2 cellCenter = id + 0.5;
-        vec2 gv = fract(domain2);
-        float cellRand = hash13(vec3(id, 1.17));
-        float cellRand2 = hash13(vec3(id, 7.77));
+        // The nearest return, on an even packing round the whole ball.
+        float count = fibonacciCount(density);
+        vec2 steps;
+        vec2 cell = fibonacciCell(dom, count, steps);
+        float d = 1e3;
+        float cellId = 0.0;
+        vec3 cellCenter = dom;
+        for (int i = 0; i < 4; i++) {
+          float id = fibonacciId(cell, steps, float(i), count);
+          vec3 c = fibonacciPoint(id, count);
+          float dist = length(dom - c) * density;
+          if (dist < d) { d = dist; cellId = id; cellCenter = c * density; }
+        }
+        vec2 rand = hash21(cellId);
+        float cellRand = rand.x;
+        float cellRand2 = rand.y;
 
         // Rounded-pixel dot: the cell's return renders as a soft disc.
-        float d = length(gv - 0.5);
         float dotMask = 1.0 - smoothstep(uDot, uDot + 0.08, d);
 
         // Sparse: uSparse drops the quietest fraction of cells entirely.
@@ -258,8 +267,8 @@ ${SURFACE_MOTION_GLSL}
 
         // Precipitation intensity: a front sweeps the ball (the sine) with
         // value noise roughening it, then gamma shapes the class spread.
-        float intensity = 0.5 + 0.5 * sin(uSweepPhase * 1.5 + cellCenter.x * 0.35 + cellCenter.y * 0.55);
-        intensity = intensity * 0.6 + 0.4 * vnoise(vec3(cellCenter * 0.5, 0.0) + noiseLoop(uSweepPhase * 0.03));
+        float intensity = 0.5 + 0.5 * sin(uSweepPhase * 1.5 + dot(cellCenter, vec3(0.35, 0.55, 0.25)));
+        intensity = intensity * 0.6 + 0.4 * vnoise(cellCenter * 0.5 + noiseLoop(uSweepPhase * 0.03));
         intensity = pow(clamp(intensity, 0.0, 1.0), uCurve);
 
         // Twinkle: per-cell echoes flicker. The phase wraps at TAU, so the

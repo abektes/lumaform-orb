@@ -4,7 +4,7 @@ export const DOMES_ENGINES = [
     id: 'scrolldome',
     name: 'Scroll Dome',
     badge: 'Ornate Scrollwork',
-    description: 'Interlocking scroll curves inked over a rolling sphere — two sine grids warping each other into filigree.',
+    description: 'Interlocking scroll curves inked over a rolling sphere — sine waves warping each other into filigree.',
     defaultPreset: 'Gilded Scrollwork',
     file: 'scroll-dome-engine.js',
     factoryName: 'createScrollDomeEngine',

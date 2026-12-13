@@ -43,8 +43,8 @@ function wrapFaults(source) {
       if (/\bv?noise\(|\bfbm\(/.test(bare) && bare.includes(uniform)) {
         faults.push(`${uniform} offsets noise directly: ${line.trim()}`);
       }
-      // The drift helpers halve what they are given, and so does `(a - b) * 0.5`.
-      const halved = /drift(?:Plane|Sphere)\(/.test(line) || new RegExp(`\\([^()]*${uniform}[^()]*\\) \\* 0\\.5`).test(line);
+      // driftSphere halves what it is given, and so does `(a - b) * 0.5`.
+      const halved = /driftSphere\(/.test(line) || new RegExp(`\\([^()]*${uniform}[^()]*\\) \\* 0\\.5`).test(line);
       if (halved && !whole(turns / 2)) faults.push(`${uniform} is halved but wraps on an odd turn: ${line.trim()}`);
       const uses = line.matchAll(new RegExp(`${uniform}\\s*\\*\\s*(centi\\(|\\(([^()]*)\\)|[\\d.]+)`, 'g'));
       for (const [, factor, inner] of uses) {
@@ -88,6 +88,13 @@ let checked = 0;
 for (const file of readdirSync(dir).filter((f) => f.endsWith('-engine.js'))) {
   const source = readFileSync(new URL(file, dir), 'utf8');
   ok(`${file} does not average two rotations`, !/mix\(\s*layerA\s*,\s*layerB/.test(source));
+  // A ball's pattern has to come from all of the surface point. Reading only
+  // two of its axes is a flat picture projected onto the front: cells stretch
+  // into slivers at the edge and the far side is a mirror image.
+  if (/vec2 intersectSphere\(/.test(source)) {
+    ok(`${file} wraps its pattern round the ball`,
+      !/vec2\(\s*dot\(p, tX\)\s*,\s*dot\(p, tY\)\s*\)/.test(source) && !/driftSphere\([^;]*\)\.xy\b/.test(source));
+  }
   if (!phasePeriods(source).size) continue;
   checked++;
   const faults = wrapFaults(source);

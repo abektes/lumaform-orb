@@ -160,16 +160,17 @@ ${SURFACE_MOTION_GLSL}
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
 
-        vec2 q = driftPlane(domain, uDriftPhase, uCounterPhase) * uSwirlFreq;
+        vec3 q = driftSphere(domain, uDriftPhase, uCounterPhase) * uSwirlFreq;
 
-        // Six stylus passes: alternating sine shears of the stripe value,
+        // Six stylus passes, drawn along x and z in turn so the far side is
+        // combed like the near one: sine shears of the stripe value,
         // amplitude decaying 0.62^pass, each with its own phase. Sharp in,
         // sharp out — that is what separates marbling from noise.
         float s = q.y;
         float amp = uSwirlDepth;
         for (int i = 0; i < 6; i++) {
           float fi = float(i);
-          s += amp * 0.26 * sin(q.x * (1.4 + fi * 0.55) + uFlowPhase * (1.0 + fi * 0.13) + fi * 1.7);
+          s += amp * 0.26 * sin((mod(fi, 2.0) < 0.5 ? q.x : q.z) * (1.4 + fi * 0.55) + uFlowPhase * (1.0 + fi * 0.13) + fi * 1.7);
           amp *= 0.62;
         }
 

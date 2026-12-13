@@ -1,14 +1,15 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
 import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
+import { SPHERE_CELLS_GLSL } from '../core/sphere-cells.js';
 
 // Lava Lamp — soft metaballs merging and splitting over the sphere.
 //
-// Five blobs ride slow Lissajous orbits (stable per-blob phases from a
-// hash); their inverse-square field is thresholded with a soft edge, so
+// Blobs spaced round the whole ball ride slow Lissajous orbits (stable
+// per-blob phases from a hash); their inverse-square field is thresholded with a soft edge, so
 // blobs stretch toward each other, kiss, and part — the whole vocabulary of
 // goo. Shading is field-depth (deeper inside is denser) plus a white glint
-// where the field crests.
+// from the key light.
 //
 // Original code; the field is Hirota & ... — no, it is simply the classic
 // metaball field of Blinn (1982).
@@ -99,7 +100,7 @@ export function createLavaLampEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-${SURFACE_MOTION_GLSL}
+${SURFACE_MOTION_GLSL}${SPHERE_CELLS_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -162,23 +163,26 @@ ${SURFACE_MOTION_GLSL}
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
 
-        vec2 q = driftPlane(domain, uDriftPhase, uCounterPhase);
+        vec3 q = driftSphere(domain, uDriftPhase, uCounterPhase);
 
-        // Five blobs on hash-seeded Lissajous orbits — stable, no popping.
+        // Each blob has its own patch of the ball and wanders around it on a
+        // hash-seeded Lissajous orbit, so wherever the ball turns there is gel.
         float field = 0.0;
-        for (int i = 0; i < 7; i++) {
-          if (float(i) >= uBlobCount) break;
+        // Twice uBlobCount, so about that many face the viewer at any time.
+        float blobs = uBlobCount * 2.0;
+        for (int i = 0; i < 14; i++) {
+          if (float(i) >= blobs) break;
           float fi = float(i);
           float h1 = hash13(vec3(fi, 1.7, 9.1));
           float h2 = hash13(vec3(fi, 4.3, 2.9));
-          vec2 c = uBlobSpread * 1.0 * vec2(
-            sin(uGooPhase * centi(0.55 + h1 * 0.5) + h1 * 6.2831853),
-            sin(uGooPhase * centi(0.45 + h2 * 0.5) + h2 * 6.2831853));
-          // Bias the cluster into the visible dome (the studio frames the
-          // upper hemisphere; the equator sits at the panel crop line).
-          c.y += 0.38;
-          float rad = uBlobSize * (0.55 + 0.5 * h2);
-          vec2 dv = q - c;
+          vec3 home = fibonacciPoint(fi, blobs);
+          vec3 e1 = normalize(cross(home, vec3(0.0, 0.0, 1.0)));
+          vec3 e2 = cross(home, e1);
+          vec3 c = normalize(home + uBlobSpread * 1.1 * (
+            e1 * sin(uGooPhase * centi(0.55 + h1 * 0.5) + h1 * 6.2831853)
+            + e2 * sin(uGooPhase * centi(0.45 + h2 * 0.5) + h2 * 6.2831853)));
+          float rad = uBlobSize * 1.1 * (0.55 + 0.5 * h2);
+          vec3 dv = q - c;
           field += (rad * rad) / (dot(dv, dv) + 0.02);
         }
 
