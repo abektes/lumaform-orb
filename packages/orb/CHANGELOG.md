@@ -13,7 +13,14 @@ Changes land under `[Unreleased]` as they merge; [docs/RELEASING.md](https://git
 - TypeScript finds the package's types. Under `bundler` or `nodenext` resolution, importing `@lumaform/orb` failed with TS7016 because the exports map hid its declarations, and `@lumaform/orb/engines` and `@lumaform/orb/audio` had none.
 - `scrolldome`, `mosaic`, `kaliset`, `inkmarble`, `truchet`, `caustics`, `lavalamp` and `beads` keep their pattern. Each averaged two opposing rotations, which flattened it into stripes (or one giant bead) within 20 to 80 seconds.
 - `caustics`, `quantplasma`, `quanttorus`, `inkmarble`, `lavalamp`, `radar`, `harmonograph`, `truchet`, `veil`, `beads`, `ledbox` and `nacre` no longer jump when an internal phase wraps.
+- `kaliset` no longer goes blank for about half of every 27-second cycle.
 - `lavalamp` draws its blobs as blobs. Its mask was inverted, so they were dark holes in a bright sphere.
+
+### Changed
+
+- Nine engines wrap their pattern round the whole ball: `beads`, `radar`, `quantplasma`, `truchet`, `caustics`, `scrolldome`, `inkmarble`, `lavalamp` and `kaliset`. Each was a flat picture projected onto the front, so it stretched into slivers at the edge and the far side was a mirror image. Configs load as before and most parameters keep their meaning, but the arrangement is new, so saved looks will differ.
+- `lavalamp` spreads its blobs over the whole ball, with about `blobCount` in view at once.
+- `truchet`'s `cellScale` is now a `geometry` parameter, because a whole number of tiles has to fit. It can no longer be modulated or changed by a state.
 
 ## [0.3.1] - 2026-10-03
 

@@ -174,19 +174,20 @@ ${SURFACE_MOTION_GLSL}
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
 
-        vec2 q = driftPlane(domain, uDriftPhase, uCounterPhase) * uWaterScale;
+        vec3 q = driftSphere(domain, uDriftPhase, uCounterPhase) * uWaterScale;
 
         // Refraction wobble: the water surface bends the light before it
         // lands, so the net swims instead of sliding.
-        q += uWarpAmp * 0.4 * vec2(
-          vnoise(vec3(q * 0.7, 0.0) + noiseLoop(uFlowPhase * 0.23)),
-          vnoise(vec3(q * 0.7 + 4.7, 0.0) + noiseLoop(uFlowPhase * 0.20)));
+        q += uWarpAmp * 0.4 * vec3(
+          vnoise(q * 0.7 + noiseLoop(uFlowPhase * 0.23)),
+          vnoise(q * 0.7 + 4.7 + noiseLoop(uFlowPhase * 0.20)),
+          vnoise(q * 0.7 + 9.2 + noiseLoop(uFlowPhase * 0.26)));
 
         // Ridged caustics: three octaves, each a sharpened noise ridge.
         float net = 0.0;
         for (int i = 0; i < 3; i++) {
           float fi = float(i);
-          float n = vnoise(vec3(q * (1.0 + fi * 0.85), fi * 3.1) + noiseLoop(uFlowPhase * (0.33 + fi * 0.17)));
+          float n = vnoise(q * (1.0 + fi * 0.85) + fi * 3.1 + noiseLoop(uFlowPhase * (0.33 + fi * 0.17)));
           net += pow(1.0 - abs(n), uFilamentSharp * (1.0 - fi * 0.18));
         }
         net /= 3.0;

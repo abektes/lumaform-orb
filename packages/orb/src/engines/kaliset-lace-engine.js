@@ -4,7 +4,7 @@ import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Kaliset Lace — orbit-trap filaments from the classic kaliset fold.
 //
-// z ← |z| / dot(z, z) − c, iterated over the sphere's tangent domain. Each
+// z ← |z| / dot(z, z) − c, iterated over a stereographic map of the sphere. Each
 // iteration's distance to a ring is accumulated with an exponential falloff,
 // and the sum is what paints the orb: pure folding arithmetic producing
 // lacework that no noise function can imitate. The seed c rides a wrapped
@@ -170,18 +170,24 @@ ${SURFACE_MOTION_GLSL}
 
         vec3 tX = normalize(cross(pole, vec3(0.0, 1.0, 0.0) + vec3(0.001)));
         vec3 tY = cross(pole, tX);
-        vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole)) * uFoldScale;
+        vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
 
-        // No large offset here: the inversion fold collapses coordinates far
-        // from the origin, so kalisets are only sensitive near zero — the
-        // domain must stay centred for per-pixel orbits to differ.
-        vec2 z = driftPlane(domain, uDriftPhase, uCounterPhase);
+        // Stereographic: the whole ball unrolled onto the plane the fold lives
+        // in, without distorting shapes. The far half lands beyond the unit
+        // circle, which the fold's own inversion brings straight back, so the
+        // lace carries on round the ball with no seam. No offset: kalisets are
+        // only sensitive near zero.
+        vec3 dom = driftSphere(domain, uDriftPhase, uCounterPhase);
+        vec2 z = dom.xy / max(1.0 + dom.z, 1e-4) * uFoldScale;
 
         // The kaliset fold: invert, mirror, reseed. Two traps per orbit —
         // the closest approach to the trap point (crisp threads: an orbit
         // minimum, the classic kaliset trick) and the accumulated ring
         // proximity (a soft halo around those threads).
-        vec2 c = uSeedStrength * vec2(cos(uSeedPhase), sin(uSeedPhase + 1.7));
+        // The seed circles inside the part of its plane that draws lace. A circle
+        // about the origin spent half of every cycle with c.y below zero, where
+        // no orbit comes near the trap and the ball went blank.
+        vec2 c = uSeedStrength * vec2(1.3 + 0.12 * cos(uSeedPhase), 0.68 + 0.12 * sin(uSeedPhase + 1.7));
         float folds = clamp(uFolds * mix(0.7, 1.0, uMarchQuality), 5.0, 14.0);
         float minTrap = 1e9;
         float acc = 0.0;

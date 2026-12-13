@@ -4,7 +4,7 @@ import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Scroll Dome — ornate scrollwork curling over a rolling sphere.
 //
-// Two sine grids warp each other into interlocking scroll curves; the
+// Three sine waves warp each other into interlocking scroll curves; the
 // absolute value of the interference picks out the ink lines. The plate
 // rolls slowly (drift + counter-drift, as everywhere in this family) and
 // swells on the breathe phase like a held breath.
@@ -155,13 +155,16 @@ ${SURFACE_MOTION_GLSL}
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole)) * uScale;
 
-        vec2 q = driftPlane(domain, uDriftPhase, uCounterPhase);
+        vec3 q = driftSphere(domain, uDriftPhase, uCounterPhase);
 
-        // Interlocked scroll curves: each axis warps the other; the uZoom
+        // Interlocked scroll curves: each axis warps the next, round all three so
+        // no side of the ball is the front; the uZoom
         // fold sharpens the interference into filigree.
         float s1 = sin(q.x * uWarpFreq + uSwirl * sin(q.y * uWarpFreq * 0.8 + uDriftPhase));
-        float s2 = sin(q.y * uWarpFreq + uSwirl * sin(q.x * uWarpFreq * 0.8 - uCounterPhase));
-        float line = abs(sin((s1 + s2) * uZoom));
+        float s2 = sin(q.y * uWarpFreq + uSwirl * sin(q.z * uWarpFreq * 0.8 - uCounterPhase));
+        float s3 = sin(q.z * uWarpFreq + uSwirl * sin(q.x * uWarpFreq * 0.8 + uDriftPhase));
+        // 0.82 keeps three waves as strong as the two this was tuned with.
+        float line = abs(sin((s1 + s2 + s3) * 0.82 * uZoom));
 
         // Ink lines at the zero crossings; a whisper of gold between them.
         float ink = 1.0 - smoothstep(uLineClamp, uLineClamp + 0.14, line);

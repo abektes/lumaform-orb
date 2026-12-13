@@ -227,7 +227,7 @@ export const REFINED_ENGINES = [
       haloStrength: { type: 'number', label: 'Atmosphere Shell', min: 0, max: 1, step: 0.01, default: 0.18, section: 'colors' },
       radius: { type: 'number', label: 'Sphere Bounds', min: 1, max: 2.6, step: 0.05, default: 2.15, section: 'geometry' },
       edgeFade: { type: 'number', label: 'Edge Softness', min: 0.05, max: 0.6, step: 0.01, default: 0.18, section: 'geometry' },
-      cellScale: { type: 'number', label: 'Tile Density', min: 3, max: 14, step: 0.05, default: 9.0, section: 'motion' },
+      cellScale: { type: 'number', label: 'Tile Density', min: 3, max: 14, step: 0.05, default: 9.0, section: 'geometry' },
       flipRate: { type: 'number', label: 'Re-thread Rate', min: 0, max: 1.5, step: 0.005, default: 0.22, section: 'motion' },
       flowRate: { type: 'number', label: 'Pulse Rate', min: 0, max: 2, step: 0.005, default: 0.8, section: 'motion' },
       driftSpin: { type: 'number', label: 'Weave Drift', min: -1, max: 1, step: 0.005, default: 0.1, section: 'motion' },

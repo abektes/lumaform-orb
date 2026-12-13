@@ -34,11 +34,4 @@ export const SURFACE_MOTION_GLSL = /* glsl */ `
         d.zx = spin2(d.zx, counter * 0.5);
         return d;
       }
-
-      // The same for a pattern that reads only xy. A full turn about y would
-      // fold the far side over the near one, so this layer sways instead.
-      vec2 driftPlane(vec3 d, float drift, float counter) {
-        d.zx = spin2(d.zx, 0.35 * sin(counter));
-        return spin2(d.xy, drift * 0.5);
-      }
 `;

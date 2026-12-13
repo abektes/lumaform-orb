@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
 import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
+import { SPHERE_CELLS_GLSL } from '../core/sphere-cells.js';
 
 // Truchet Weave — a Truchet tiling of glowing arcs that re-threads itself.
 //
@@ -98,7 +99,7 @@ export function createTruchetWeaveEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-${SURFACE_MOTION_GLSL}
+${SURFACE_MOTION_GLSL}${SPHERE_CELLS_GLSL}
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -161,11 +162,15 @@ ${SURFACE_MOTION_GLSL}
         vec3 tY = cross(pole, tX);
         vec3 domain = vec3(dot(p, tX), dot(p, tY), dot(p, pole));
 
-        vec2 q = driftPlane(domain, uDriftPhase, uCounterPhase) * uCellScale + 31.7;
-
-        vec2 id = floor(q);
-        vec2 f = fract(q);
-        float cellRand = hash13(vec3(id, 3.77));
+        // Square tiles wrapped round the ball on the six faces of a cube. Every
+        // tile edge has an arc end at its midpoint, so the weave runs straight
+        // across from one face to the next. A face holds a whole number of tiles,
+        // so density moves in steps, and is a geometry parameter for that reason.
+        float n = max(2.0, floor(uCellScale * 1.5707963 + 0.5));
+        vec3 at = cubeFace(driftSphere(domain, uDriftPhase, uCounterPhase));
+        vec2 id = clamp(floor(at.xy * n), 0.0, n - 1.0);
+        vec2 f = at.xy * n - id;
+        float cellRand = hash21(id.x + (id.y + at.z * n) * n).x;
 
         // Orientation: a stable bit, flipped when the slot clock passes.
         // Only the slot's parity matters, so the flip phase wraps at 2. At 1 every

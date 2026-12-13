@@ -1,21 +1,22 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
 import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
+import { SPHERE_CELLS_GLSL } from '../core/sphere-cells.js';
 
-// Bead Field — a grid of spherical beads packed over the orb, each swelling
-// and shrinking on its own detuned clock.
+// Bead Field — spherical beads packed over the orb, each swelling and
+// shrinking on its own detuned clock.
 //
-// The tangent-frame sphere domain (same construction Silk Warp uses) is
-// scaled into a square lattice. Each cell holds one bead-let: a shaded
-// hemisphere whose radius breathes on a per-cell slice of the pulse phase,
-// offset by a hash jitter plus a slow wander. Because the radius clocks are
-// detuned per cell (rate skew + hash phase offsets), the packing never
-// pulses in lockstep — it reads as a skin of beads breathing out of phase.
+// The beads sit on a Fibonacci sphere: evenly spaced all the way round, with no
+// poles to pinch and no seam. They used to sit on a square grid projected onto
+// the front of the ball, which stretched them into slivers towards the edge.
+// Each one is a shaded hemisphere whose radius breathes on its own slice of the
+// pulse phase, offset by a hash jitter plus a slow wander. Because the radius
+// clocks are detuned per bead (rate skew + hash phase offsets), the packing
+// never pulses in lockstep — it reads as a skin of beads breathing out of phase.
 //
 // Every time-dependent term is a wrapped phase accumulated against the
-// engine clock — no raw `uTime` anywhere. The lattice slides on two
-// counter-rotating drift layers averaged together, so the packing shears
-// instead of rigidly spinning.
+// engine clock — no raw `uTime` anywhere. The two drifts turn the ball about
+// different axes.
 
 const FRAME_RADIUS = 2.5;
 const BASE_RADIUS = 2.15;
@@ -121,10 +122,8 @@ export function createBeadFieldEngine({ scene, camera, params }) {
       uniform mat4 cameraProjectionMatrixInverse;
 
       varying vec2 vUv;
-${SURFACE_MOTION_GLSL}
-      // Hash without sine: a fract/dot construction that keeps its
-      // distribution at large coordinates, which the packed lattice
-      // domain here does reach.
+${SURFACE_MOTION_GLSL}${SPHERE_CELLS_GLSL}
+      // Hash without sine, for the dither.
       float hash13(vec3 p3) {
         p3 = fract(p3 * 0.1131);
         p3 += dot(p3, p3.zyx + 19.19);
@@ -195,41 +194,66 @@ ${SURFACE_MOTION_GLSL}
         vec3 tX = normalize(cross(pole, vec3(0.0, 1.0, 0.0) + vec3(0.001)));
         vec3 tY = cross(pole, tX);
 
-        // Tangent domain scaled into the packing lattice, turned by both drifts.
-        vec2 domain2 = vec2(dot(p, tX), dot(p, tY)) * uPackingScale;
-        vec2 g = spin2(domain2, (uDriftPhase - uCounterPhase) * 0.5) + 13.7;
+        // The ball's own frame, turned by both drifts. The light goes with it,
+        // so beads are lit from where they really sit.
+        vec3 lightDir = normalize(vec3(0.55, 0.65, 0.55));
+        vec3 dom = driftSphere(vec3(dot(p, tX), dot(p, tY), dot(p, pole)), uDriftPhase, uCounterPhase);
+        vec3 domLight = driftSphere(vec3(dot(lightDir, tX), dot(lightDir, tY), dot(lightDir, pole)), uDriftPhase, uCounterPhase);
 
-        vec2 id = floor(g);
-        vec2 gv = fract(g) - 0.5;
-        float cellRand = hash13(vec3(id, 3.71));
-        float cellRand2 = hash13(vec3(id, 9.14));
+        // One bead per 1 / uPackingScale squared of surface. Distances below are
+        // in that unit, so the sizes mean what they did on the flat grid.
+        float count = fibonacciCount(uPackingScale);
+        vec2 steps;
+        vec2 cell = fibonacciCell(dom, count, steps);
 
-        // Bead centre: a stable per-cell jitter plus a slow wander traced on
-        // the pulse clock, detuned per cell so nothing sloshes in lockstep.
-        vec2 center = vec2((cellRand2 - 0.5) * uJitter * 0.6);
-        center += 0.25 * uJitter * vec2(
-          sin(uPulsePhase * centi(0.7 + cellRand) + cellRand * 6.28),
-          cos(uPulsePhase * centi(0.9 + cellRand2) + cellRand2 * 6.28));
+        float gap = 1e3;
+        float d = 1e3;
+        float r = 0.05;
+        vec3 toBead = vec3(0.0);
+        for (int i = 0; i < 4; i++) {
+          float id = fibonacciId(cell, steps, float(i), count);
+          vec2 rand = hash21(id);
+          float cellRand = rand.x;
+          float cellRand2 = rand.y;
+          vec3 q = fibonacciPoint(id, count);
 
-        float d = length(gv - center);
+          // Bead centre: a stable per-bead jitter plus a slow wander traced on
+          // the pulse clock, detuned so nothing sloshes in lockstep.
+          vec3 e1 = normalize(cross(q, abs(q.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
+          vec3 e2 = cross(q, e1);
+          vec2 shift = vec2((cellRand2 - 0.5) * uJitter * 0.6);
+          shift += 0.25 * uJitter * vec2(
+            sin(uPulsePhase * centi(0.7 + cellRand) + cellRand * 6.28),
+            cos(uPulsePhase * centi(0.9 + cellRand2) + cellRand2 * 6.28));
+          q = normalize(q + (e1 * shift.x + e2 * shift.y) / uPackingScale);
 
-        // Bead radius: each bead swells and shrinks on its own slice of the
-        // pulse phase — rate skew from uSkew, size spread from uVary. The
-        // clamp keeps a pinprick alive at trough so cells never go empty.
-        float base = uGrow * (0.5 + 0.5 * sin(uPulsePhase * centi(0.6 + cellRand * uSkew) + cellRand * 6.2831853));
-        float r = clamp(base * (1.0 + (cellRand - 0.5) * uVary * 2.0), 0.05, 0.48);
+          // Bead radius: each bead swells and shrinks on its own slice of the
+          // pulse phase — rate skew from uSkew, size spread from uVary. The
+          // clamp keeps a pinprick alive at trough so no bead vanishes.
+          float base = uGrow * (0.5 + 0.5 * sin(uPulsePhase * centi(0.6 + cellRand * uSkew) + cellRand * 6.2831853));
+          float beadR = clamp(base * (1.0 + (cellRand - 0.5) * uVary * 2.0), 0.05, 0.48);
+
+          // The bead whose edge is nearest wins, so a big one is not cut short
+          // by a small neighbour whose centre happens to be closer.
+          vec3 off = (dom - q) * uPackingScale;
+          float dist = length(off);
+          if (dist - beadR < gap) {
+            gap = dist - beadR;
+            d = dist;
+            r = beadR;
+            toBead = off;
+          }
+        }
 
         // Rim hardness: uEdge is 1..200; higher is a harder bead silhouette.
-        float beadMask = smoothstep(r, r - clamp(2.0 / uEdge, 0.01, 0.2), d);
+        float beadMask = 1.0 - smoothstep(r - clamp(2.0 / uEdge, 0.01, 0.2), r, d);
 
-        // Sphere-let shading: treat each bead as a tiny dome bumped out of
-        // the cell plane and light it with the same key light as the orb.
-        float dn = clamp(d / max(r, 0.05), 0.0, 1.0);
-        float nz = sqrt(max(1.0 - pow(dn, 2.0), 0.0));
-        vec3 beadN = normalize(vec3(gv - center, nz));
+        // Each bead is a hemisphere standing on the ball, lit by the same key
+        // light as the ball.
+        float dn = clamp(d / r, 0.0, 1.0);
+        vec3 beadN = normalize(toBead / r + dom * sqrt(1.0 - dn * dn) + dom * 1e-3);
 
-        vec3 lightDir = normalize(vec3(0.55, 0.65, 0.55));
-        float lambertBead = clamp(dot(beadN, lightDir), 0.0, 1.0);
+        float lambertBead = clamp(dot(beadN, domLight), 0.0, 1.0);
         float shade = mix(uBeadShade, 1.0, 0.35 + 0.65 * lambertBead);
         vec3 beadCol = oklabMix(uColorDot, uColorDotAccent, lambertBead);
 

@@ -464,7 +464,7 @@ export const REFINED_PRESETS = [
       edgeFade: 0.18,
       blobCount: 4,
       blobSpread: 0.55,
-      blobSize: 0.75,
+      blobSize: 0.5,
       fieldSharp: 0.16,
       gooRate: 0.22,
       driftSpin: 0.08,
