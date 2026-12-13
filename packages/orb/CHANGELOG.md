@@ -6,6 +6,17 @@ Changes land under `[Unreleased]` as they merge; [docs/RELEASING.md](https://git
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-14
+
+Mostly repairs to the engines 0.3.0 added. Every config still loads, but some saved looks will render differently; the entries below say which.
+
+### Changed
+
+- Nine engines wrap their pattern round the whole ball: `beads`, `radar`, `quantplasma`, `truchet`, `caustics`, `scrolldome`, `inkmarble`, `lavalamp` and `kaliset`. Each was a flat picture projected onto the front, so it stretched into slivers at the edge and the far side was a mirror image. Configs load as before and most parameters keep their meaning, but the arrangement is new, so saved looks will differ.
+- `lavalamp` spreads its blobs over the whole ball, with about `blobCount` in view at once.
+- `truchet`'s `cellScale` is now a `geometry` parameter, because a whole number of tiles has to fit. It can no longer be modulated or changed by a state.
+- `ledbox`'s `coverage` means what it says: more lights more tiles. It did the reverse. The default looks the same, but a config that changed it will differ.
+
 ### Fixed
 
 - `mountEngine`, `setEngine` and `loadConfig` with an engine that was never registered no longer dispose the orb on screen before refusing. The current engine stays mounted, `mountEngine` returns `false`, and the handle keeps its look, so a later `setParams()` no longer sends the live engine a partial base.
@@ -15,19 +26,13 @@ Changes land under `[Unreleased]` as they merge; [docs/RELEASING.md](https://git
 - `caustics`, `quantplasma`, `quanttorus`, `inkmarble`, `lavalamp`, `radar`, `harmonograph`, `truchet`, `veil`, `beads`, `ledbox` and `nacre` no longer jump when an internal phase wraps.
 - `kaliset` no longer goes blank for about half of every 27-second cycle.
 - The halo around thirteen ball engines breathes with the ball and fades out softly. It kept a fixed size and ended in a hard edge, so a ball breathing in left a coloured ring around it.
-- `ledbox` turns as a solid, where its pattern used to slide over a box that stood still. Its faces no longer show arcs and dead patches, and a higher `coverage` lights more tiles instead of fewer; the default looks the same, but a config that changed it will differ.
+- `ledbox` turns as a solid, where its pattern used to slide over a box that stood still. Its faces no longer show arcs and dead patches.
 - `quanttorus` carries its pattern round the ring without warping it.
 - `auris` responds to a click, and no longer draws a small ball where its light is.
 - Parameters that did nothing now work: `gain` and `contrast` on `inkmarble`, `gain`, `contrast` and `light` on `lavalamp`, and `wireGlow` on `polytope`. Each is measured from its default, so a look saved at the default is unchanged; one saved at another value will now show it.
 - `auris` applies `wireColor` and `wireGlow` as soon as they change, not at the next change of shape.
 - `edgeFade` works on `chladni`, `phyllotaxis`, `harmonograph`, `attractor`, `maurer` and `superbloom`, where it did nothing. Looks saved at the default are unchanged.
 - `lavalamp` draws its blobs as blobs. Its mask was inverted, so they were dark holes in a bright sphere.
-
-### Changed
-
-- Nine engines wrap their pattern round the whole ball: `beads`, `radar`, `quantplasma`, `truchet`, `caustics`, `scrolldome`, `inkmarble`, `lavalamp` and `kaliset`. Each was a flat picture projected onto the front, so it stretched into slivers at the edge and the far side was a mirror image. Configs load as before and most parameters keep their meaning, but the arrangement is new, so saved looks will differ.
-- `lavalamp` spreads its blobs over the whole ball, with about `blobCount` in view at once.
-- `truchet`'s `cellScale` is now a `geometry` parameter, because a whole number of tiles has to fit. It can no longer be modulated or changed by a state.
 
 ## [0.3.1] - 2026-10-03
 
@@ -117,7 +122,8 @@ The first published version. Everything below is new.
 
 - Three engines still feed raw, unbounded time into some shader terms (`singularity`'s Keplerian disk shear, the noise drift in `aqueous` and `nebula`). After many hours of continuous running, float32 precision makes that part of the motion step instead of flowing. Fixing it needs tileable noise; see `src/core/phase.js`.
 
-[Unreleased]: https://github.com/abektes/lumaform-orb/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/abektes/lumaform-orb/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/abektes/lumaform-orb/releases/tag/v0.4.0
 [0.3.1]: https://github.com/abektes/lumaform-orb/releases/tag/v0.3.1
 [0.3.0]: https://github.com/abektes/lumaform-orb/releases/tag/v0.3.0
 [0.2.0]: https://github.com/abektes/lumaform-orb/releases/tag/v0.2.0
