@@ -7,7 +7,7 @@ It is kept because these are the prototypes the current design argued with, and 
 | | |
 |---|---|
 | `demos/` | Standalone HTML-era prototypes, each a single self-contained file with its own render loop. They predate the engine contract, the parameter schema and the modulation rack — every idea they explore now exists as a catalogued engine. |
-| `engines/` | Engine factories that were written but never catalogued. See [engines/README.md](engines/README.md) for why each one was dropped. |
+| `engines/` | Engine factories that were cut after shipping, or written but never catalogued. See [engines/README.md](engines/README.md) for why each one was dropped. |
 | `monolith-engine.js` | The single-file engine everything else was extracted out of. |
 | `shared/` | Helpers the monolith used, superseded by `packages/orb/src/shared/`. |
 

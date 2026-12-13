@@ -1,7 +1,7 @@
 // PointsMaterial's `size` is in world units unless sizeAttenuation is turned
 // off, and three.js turns it on by default. Two engines were written as if it
 // were pixels: Synthesis's stardust (2.4) drew ~160 px squares over the whole
-// orb, and Ferro Trails's heads (7, pulsing to 12) and motes (4.5) drew a
+// orb, and Ferro Trails's (since removed) heads (7, pulsing to 12) and motes (4.5) drew a
 // blown-out halo several orbs wide. Nothing about either reads as a bug in
 // code review, so every engine's points are measured here against its orb.
 //

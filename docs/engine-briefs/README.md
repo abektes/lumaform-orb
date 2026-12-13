@@ -2,7 +2,11 @@
 
 One brief per proposed engine. Each is self-contained: an agent should be able to build the engine from its brief plus [../ENGINE-AUTHORING.md](../ENGINE-AUTHORING.md) without further context.
 
-**Implementation status:** all four briefs are built. The same expansion also
+**Since cut:** Corona Veil, Chromasphere, Vocalis, Aetheria, Ferro Trails and
+Murmuration were removed in 0.4.0. Their briefs stay here as a record, and their
+code is in [archive/engines](../../archive/engines/README.md).
+
+**Implementation status:** all four briefs were built. The same expansion also
 added four original concepts designed to cover additional visual vocabularies.
 Mycelium was later replaced by Chromasphere: it was the fourth glowing-line engine
 of the batch and competed with Filament, Curl Drift and Echo Rings for the same
