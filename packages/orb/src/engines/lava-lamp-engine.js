@@ -195,13 +195,20 @@ ${SURFACE_MOTION_GLSL}${SPHERE_CELLS_GLSL}
         float lambert = clamp(dot(p, lightDir), 0.0, 1.0);
         float fresnel = pow(1.0 - clamp(dot(p, -rd), 0.0, 1.0), 2.6);
         float terminator = 0.3 + 0.7 * lambert;
+        // Relative to its default, for the same reason as the contrast below.
+        float key = uLight / 0.9;
 
-        vec3 col = oklabMix(uColorGelDeep * 0.12, gel * terminator, inside);
+        vec3 col = oklabMix(uColorGelDeep * 0.12, gel * terminator * key, inside);
         // The glint sits where the key light reflects. Driven by the field it
         // covered most of every blob, because the field runs far past its crest.
-        col += uColorSpec * pow(max(dot(p, normalize(lightDir - rd)), 0.0), 40.0) * inside * 0.6;
+        col += uColorSpec * pow(max(dot(p, normalize(lightDir - rd)), 0.0), 40.0) * inside * 0.6 * key;
         col += uRimColor * fresnel * uRim;
         col += lin1 * uPulse * 0.15;
+
+        // Contrast is divided by its default, so looks made while these two did nothing
+        // keep the picture they were judged by.
+        col *= uGain;
+        col = (col - 0.5) * (uContrast / 1.05) + 0.5;
 
         float dither = hash13(vec3(gl_FragCoord.xy, uDitherPhase * 371.0));
         col += (dither - 0.5) * (1.0 / 255.0) * 3.0;

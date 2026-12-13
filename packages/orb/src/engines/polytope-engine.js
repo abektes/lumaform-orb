@@ -241,7 +241,14 @@ export function createPolytopeEngine({ scene, camera, renderer, params }) {
     lineB = new Line2(lineGeomB, lineMat);
     groupStarB.add(lineB);
 
-    lineMat.color.set(currentParams.wireColor);
+    applyWireColor();
+  }
+
+  // The line material has no brightness of its own, so the glow scales its
+  // colour. Relative to the default, where the wire was drawn at plain colour
+  // while this setting did nothing.
+  function applyWireColor() {
+    lineMat.color.set(currentParams.wireColor).multiplyScalar(currentParams.wireGlow / 1.8);
   }
 
   buildMeshes();
@@ -323,9 +330,7 @@ export function createPolytopeEngine({ scene, camera, renderer, params }) {
       if (newParams.color2) {
         matB.uniforms.baseColor.value.set(newParams.color2);
       }
-      if (newParams.wireColor) {
-        lineMat.color.set(newParams.wireColor);
-      }
+      if (newParams.wireColor || newParams.wireGlow !== undefined) applyWireColor();
       if (newParams.coreColor) {
         coreMat.uniforms.color.value.set(newParams.coreColor);
       }

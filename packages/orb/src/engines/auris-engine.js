@@ -392,9 +392,6 @@ export function createAurisEngine({ scene, camera, renderer, params }) {
     // Create Line2 Antialiased Glowing Contours
     const maxEdges = Math.min(edgeSegments.length, 2400);
     const linePosArr = new Float32Array(maxEdges * 6);
-    const lineColArr = new Float32Array(maxEdges * 6);
-    const cWire = new THREE.Color(currentParams.wireColor);
-    const glowMul = isSolid ? 1.0 : currentParams.wireGlow;
 
     for (let e = 0; e < maxEdges; e++) {
       const [p1, p2] = edgeSegments[e];
@@ -405,21 +402,13 @@ export function createAurisEngine({ scene, camera, renderer, params }) {
       linePosArr[idx + 3] = p2.x;
       linePosArr[idx + 4] = p2.y;
       linePosArr[idx + 5] = p2.z;
-
-      for (let c = 0; c < 6; c += 3) {
-        lineColArr[idx + c] = cWire.r * glowMul;
-        lineColArr[idx + c + 1] = cWire.g * glowMul;
-        lineColArr[idx + c + 2] = cWire.b * glowMul;
-      }
     }
 
     lineGeometry = new LineGeometry();
     lineGeometry.setPositions(linePosArr);
-    lineGeometry.setColors(lineColArr);
 
     lineMaterial = new LineMaterial({
       color: 0xffffff,
-      vertexColors: true,
       linewidth: isSolid ? Math.min(currentParams.wireWidth, 1.8) : currentParams.wireWidth,
       transparent: true,
       depthTest: isSolid,
@@ -428,9 +417,19 @@ export function createAurisEngine({ scene, camera, renderer, params }) {
     });
     lineMaterial.resolution.copy(canvasSize(renderer));
 
+    applyWireColor();
+
     lineMesh = new Line2(lineGeometry, lineMaterial);
     lineMesh.renderOrder = 2;
     group.add(lineMesh);
+  }
+
+  // On the material, so a colour change shows at once. It was baked into the
+  // vertices, where it waited for the next change of shape. The solids' outlines
+  // are drawn opaque and do not glow.
+  function applyWireColor() {
+    const opaque = lineMaterial.blending === THREE.NormalBlending;
+    lineMaterial.color.set(currentParams.wireColor).multiplyScalar(opaque ? 1 : currentParams.wireGlow);
   }
 
   buildGeometry();
@@ -499,6 +498,7 @@ export function createAurisEngine({ scene, camera, renderer, params }) {
       if (newParams.wireWidth !== undefined && lineMaterial) {
         lineMaterial.linewidth = newParams.wireWidth;
       }
+      if (newParams.wireColor || newParams.wireGlow !== undefined) applyWireColor();
       if (newParams.lightColor && facetMaterial) {
         facetMaterial.uniforms.uLightColor.value.set(newParams.lightColor);
       }

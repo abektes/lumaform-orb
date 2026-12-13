@@ -190,6 +190,11 @@ ${SURFACE_MOTION_GLSL}
         col += uRimColor * fresnel * uRim;
         col += oklabMix(lin1, lin2, 0.5) * uPulse * 0.12;
 
+        // Contrast is divided by its default, so looks made while these two did nothing
+        // keep the picture they were judged by.
+        col *= uGain;
+        col = (col - 0.5) * (uContrast / 1.15) + 0.5;
+
         float dither = hash13(vec3(gl_FragCoord.xy, uDitherPhase * 371.0));
         col += (dither - 0.5) * (1.0 / 255.0) * 3.0;
 

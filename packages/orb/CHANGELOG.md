@@ -18,6 +18,8 @@ Changes land under `[Unreleased]` as they merge; [docs/RELEASING.md](https://git
 - `ledbox` turns as a solid, where its pattern used to slide over a box that stood still. Its faces no longer show arcs and dead patches, and a higher `coverage` lights more tiles instead of fewer; the default looks the same, but a config that changed it will differ.
 - `quanttorus` carries its pattern round the ring without warping it.
 - `auris` responds to a click, and no longer draws a small ball where its light is.
+- Parameters that did nothing now work: `gain` and `contrast` on `inkmarble`, `gain`, `contrast` and `light` on `lavalamp`, and `wireGlow` on `polytope`. Each is measured from its default, so a look saved at the default is unchanged; one saved at another value will now show it.
+- `auris` applies `wireColor` and `wireGlow` as soon as they change, not at the next change of shape.
 - `edgeFade` works on `chladni`, `phyllotaxis`, `harmonograph`, `attractor`, `maurer` and `superbloom`, where it did nothing. Looks saved at the default are unchanged.
 - `lavalamp` draws its blobs as blobs. Its mask was inverted, so they were dark holes in a bright sphere.
 
