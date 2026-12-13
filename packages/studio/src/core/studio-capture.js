@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createClipRecorder } from './clip-recorder.js';
-import { notifyResize } from '@lumaform/orb/internal';
+import { notifyResize, STORABLE_LIGHT_COVERAGE } from '@lumaform/orb/internal';
 
 export const captureMethods = {
   ensureClipRecorder() {
@@ -48,10 +48,9 @@ export const captureMethods = {
     const framedDistance = this.framedDistance;
     const targetWidth = Math.max(1, Math.round(width ?? rendererSize.x));
     const targetHeight = Math.max(1, Math.round(height ?? rendererSize.y));
-    const prevClearColor = new THREE.Color();
-    this.renderer.getClearColor(prevClearColor);
-    const prevClearAlpha = this.renderer.getClearAlpha();
-    const prevBg = this.scene.background;
+    const backgroundTransparent = this.background.transparent;
+    const finishTransparent = this.finish.transparent;
+    const { lightCoverage } = this.finish.settings;
     let dataUrl;
 
     if (this.isRecordingClip) {
@@ -90,8 +89,15 @@ export const captureMethods = {
 
     try {
       if (transparent) {
-        this.renderer.setClearColor(0x000000, 0);
-        this.scene.background = null;
+        // The backdrop is composited by its own pass; the scene and the clear
+        // colour are always transparent, so changing those does nothing.
+        this.background.set({ transparent: true });
+        // Glow carries no alpha of its own. Without this floor an engine made
+        // only of light, like Tesseract, saves as an empty image.
+        this.finish.set(
+          { lightCoverage: Math.max(lightCoverage, STORABLE_LIGHT_COVERAGE) },
+          { transparent: true }
+        );
       }
 
       this.renderer.setPixelRatio(pixelRatio);
@@ -111,8 +117,8 @@ export const captureMethods = {
     } finally {
       // Canvas encoding can fail (for example after a cross-origin texture).
       // Restoration still has to happen or the live studio remains thumbnail-sized.
-      this.renderer.setClearColor(prevClearColor, prevClearAlpha);
-      this.scene.background = prevBg;
+      this.background.set({ transparent: backgroundTransparent });
+      this.finish.set({ lightCoverage }, { transparent: finishTransparent });
       this.renderer.setPixelRatio(rendererPixelRatio);
       this.composer.setPixelRatio(composerPixelRatio);
       this.renderer.setSize(rendererSize.x, rendererSize.y, false);

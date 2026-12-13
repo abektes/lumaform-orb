@@ -20,6 +20,12 @@ export const FINISH_RANGES = Object.freeze({
   contrast: [0.5, 2], saturation: [0, 2], grain: [0, 0.15], edgeFade: [0, 1], lightCoverage: [0, 1],
 });
 
+// The least lightCoverage a transparent image file can use without losing light.
+// PNG stores straight alpha, so a pixel whose colour exceeds its coverage cannot
+// be stored: it clips, or vanishes at zero coverage. The shader's coverage is
+// peak * 4 * lightCoverage, so a quarter makes alpha equal the brightest channel.
+export const STORABLE_LIGHT_COVERAGE = 0.25;
+
 export function resolveFinish(current, patch) {
   const out = { ...current };
   for (const key of Object.keys(FINISH_DEFAULTS)) {
@@ -146,6 +152,9 @@ export function createFinishPass() {
     pass,
     get settings() {
       return settings;
+    },
+    get transparent() {
+      return transparent;
     },
     // Takes the whole global bag; only the five finish keys are read.
     set(globalPatch, { transparent: nextTransparent } = {}) {

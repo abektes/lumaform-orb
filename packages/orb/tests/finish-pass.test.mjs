@@ -1,6 +1,7 @@
 // The finish pass must be invisible until asked for: every existing config
 // renders identically, and the pass costs nothing while it is at identity.
 import {
+  STORABLE_LIGHT_COVERAGE,
   FINISH_DEFAULTS, resolveFinish, isIdentityFinish, createFinishPass, contrastCurve,
 } from '../src/core/finish-pass.js';
 
@@ -44,6 +45,13 @@ ok('back to identity disables it', finish.pass.enabled === false);
 finish.frame({ center: [0.4, 0.6], radius: 0.8, aspect: 1.5, seed: 3 });
 ok('frame sets the centre', u.uCenter.value.x === 0.4 && u.uCenter.value.y === 0.6);
 ok('frame sets the radius and aspect', u.uRadius.value === 0.8 && u.uAspect.value === 1.5);
+
+// A capture borrows the pass and puts it back, so it has to be able to ask.
+ok('reports its mode', finish.transparent === true);
+// Alpha = peak * 4 * lightCoverage in the shader. Below the brightest channel,
+// a PNG's straight alpha clips the light; this is the exact break-even.
+ok('storable coverage makes alpha equal the brightest channel',
+  finish.pass.material.fragmentShader.includes('* 4.0 * uLightCoverage') && STORABLE_LIGHT_COVERAGE * 4 === 1);
 
 // An omitted `transparent` keeps the previous mode; partial patches are sticky.
 finish.set({ lightCoverage: 0.4 }, { transparent: true });

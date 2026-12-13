@@ -61,4 +61,4 @@ export { createStatePlayer } from '../core/state-player.js';
 
 // The finishing grade. The studio's grid composer runs the per-pixel part of
 // it, so cells and the main view agree on contrast, saturation and grain.
-export { createFinishPass, FINISH_DEFAULTS, FINISH_RANGES } from '../core/finish-pass.js';
+export { createFinishPass, FINISH_DEFAULTS, FINISH_RANGES, STORABLE_LIGHT_COVERAGE } from '../core/finish-pass.js';

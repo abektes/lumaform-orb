@@ -51,6 +51,9 @@ export function createBackgroundPass() {
   const { uColor, uOpaque } = pass.material.uniforms;
   return {
     pass,
+    get transparent() {
+      return uOpaque.value === 0;
+    },
     // `transparent` wins over `background`, matching the global settings.
     // An unparseable colour leaves the current one in place.
     set({ background, transparent } = {}) {
