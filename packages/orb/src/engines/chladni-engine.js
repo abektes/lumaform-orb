@@ -199,7 +199,9 @@ export function createChladniEngine({ scene, camera, params }) {
         float dither = hash13(vec3(gl_FragCoord.xy, uDitherPhase * 371.0));
         col += (dither - 0.5) * (1.0 / 255.0) * 3.0;
 
-        float edge = smoothstep(1.0, 0.86, q);
+        // 1.4 keeps the default, and every config saved at it, at the 14% fade
+        // that was drawn while this setting did nothing.
+        float edge = 1.0 - smoothstep(1.0 - uEdgeFade * 1.4, 1.0, q);
         gl_FragColor = vec4(max(col, vec3(0.0)), edge);
       }
     `,

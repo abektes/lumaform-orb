@@ -215,10 +215,13 @@ ${SURFACE_MOTION_GLSL}
 
         vec3 pos = ro + rd * t;
 
-        // Object space: the same spin the SDF saw, plus the fixed tilt.
+        // Object space: the tilt the SDF saw, then a turn about the ring's own
+        // axis, which leaves its shape alone and carries the pattern round it.
+        // The other order measured the ring from a frame it was not in, and
+        // warped the pattern as it spun.
         vec3 q = pos;
-        q.xz = rot2(uSpinPhase) * q.xz;
         q.yz = rot2(uTilt) * q.yz;
+        q.xz = rot2(uSpinPhase) * q.xz;
 
         // Surface coordinates: ring angle and tube angle. uCells is an
         // integer, so both angular wraps at TAU are exactly seamless.

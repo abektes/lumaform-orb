@@ -155,6 +155,16 @@ ${SURFACE_MOTION_GLSL}
         vec3 rd = normalize((cameraWorldMatrix * vec4(viewPos.xyz, 0.0)).xyz);
         vec3 ro = cameraPosition;
 
+        // Turn the view and the light instead of the solid: everything below is
+        // in object space, so the box, its tiles and its normals turn as one.
+        // Only the tile lookup used to turn, which slid the pattern over a
+        // box that never moved.
+        mat2 spin = rot2(uSpinPhase);
+        vec3 lightDir = normalize(vec3(0.55, 0.65, 0.55));
+        ro.xz = spin * ro.xz;
+        rd.xz = spin * rd.xz;
+        lightDir.xz = spin * lightDir.xz;
+
         float breathe = 1.0 + uBreatheAmp * cos(uBreathePhase) + uPulse * 0.04;
         float size = uBoxSize * breathe;
 
@@ -181,14 +191,13 @@ ${SURFACE_MOTION_GLSL}
 
         vec3 pos = ro + rd * t;
 
-        // Object space: undo nothing — spin lives inside map(), so apply the
-        // same rotation to the surface point for a pattern that rides the box.
-        vec3 q = pos;
-        q.xz = rot2(uSpinPhase) * q.xz;
-
-        // Tile lattice in object space: uCells tiles per box edge.
+        // Tile lattice in object space: uCells tiles per box edge. Read half a
+        // tile below the surface: a face of the box lies exactly between two
+        // layers of the lattice, where rounding error picked the tile and drew
+        // arcs and dead patches across it.
+        vec3 nrm = calcNormal(pos, size);
         float span = 2.0 * size;
-        vec3 g = q * (uCells / span);
+        vec3 g = pos * (uCells / span) - nrm * 0.5;
         vec3 id = floor(g);
         vec3 f = fract(g) - 0.5;
         float edge = 0.5 - max(abs(f.x), max(abs(f.y), abs(f.z)));
@@ -199,7 +208,11 @@ ${SURFACE_MOTION_GLSL}
         vec3 cc = (id + 0.5) * (span / uCells);
         float n = vnoise(cc * uBlobScale * 0.9 + noiseLoop(uDriftPhase * 0.27) + noiseLoop(uChurnPhase * 0.33).yxz);
         n = 0.65 * n + 0.35 * vnoise(cc * uBlobScale * 1.9 - noiseLoop(uChurnPhase * 0.46).yzx);
-        float lit = smoothstep(uCoverage - 0.045, uCoverage + 0.045, n * 0.5 + 0.5);
+        // The noise level above which a tile lights. Measured down from 1.24 so
+        // that more coverage lights more tiles; read directly it did the
+        // reverse. 1.24 is twice the default, which therefore looks the same.
+        float threshold = 1.24 - uCoverage;
+        float lit = smoothstep(threshold - 0.045, threshold + 0.045, n * 0.5 + 0.5);
 
         // Confetti: a stable per-tile random subset blinks on a wrapped slot
         // clock (period 1 — the fract lattice demands it).
@@ -208,8 +221,6 @@ ${SURFACE_MOTION_GLSL}
         float confetti = uConfetti * blink * step(0.62, cellRand);
         float litLevel = clamp(lit + confetti * (1.0 - lit), 0.0, 1.0);
 
-        vec3 nrm = calcNormal(pos, size);
-        vec3 lightDir = normalize(vec3(0.55, 0.65, 0.55));
         float lambert = clamp(dot(nrm, lightDir), 0.0, 1.0);
         float fresnel = pow(1.0 - clamp(dot(nrm, -rd), 0.0, 1.0), 2.6);
 

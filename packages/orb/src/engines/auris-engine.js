@@ -50,16 +50,6 @@ export function createAurisEngine({ scene, camera, renderer, params }) {
   }
   updateLightVector();
 
-  // Directional Light Indicator
-  const lightMarkerGeo = new THREE.SphereGeometry(0.08, 16, 16);
-  const lightMarkerMat = new THREE.MeshBasicMaterial({
-    color: new THREE.Color(currentParams.lightColor),
-    transparent: true,
-    opacity: 0.85,
-  });
-  const lightMarker = new THREE.Mesh(lightMarkerGeo, lightMarkerMat);
-  scene.add(lightMarker);
-
   let facetMesh = null;
   let lineMesh = null;
   let lineGeometry = null;
@@ -466,13 +456,14 @@ export function createAurisEngine({ scene, camera, renderer, params }) {
       group.rotation.y = accumRotY + pointer.x * 0.15;
       group.rotation.z = accumRotZ;
 
-      // Update Light Marker position
+      // A click swells the solid and floods it with its own light.
+      group.scale.setScalar(1 + clickPulse * 0.06);
       updateLightVector();
-      lightMarker.position.copy(lightDir).multiplyScalar(currentParams.scale * 2.5);
 
       // Update Facet Shader Uniforms
       if (facetMaterial) {
         facetMaterial.uniforms.uLightDir.value.copy(lightDir);
+        facetMaterial.uniforms.uLightIntensity.value = currentParams.lightIntensity * (1 + clickPulse * 0.8);
       }
     },
 
@@ -510,7 +501,6 @@ export function createAurisEngine({ scene, camera, renderer, params }) {
       }
       if (newParams.lightColor && facetMaterial) {
         facetMaterial.uniforms.uLightColor.value.set(newParams.lightColor);
-        lightMarkerMat.color.set(newParams.lightColor);
       }
       if (newParams.facetColor && facetMaterial) {
         facetMaterial.uniforms.uFacetColor.value.set(newParams.facetColor);
@@ -541,9 +531,6 @@ export function createAurisEngine({ scene, camera, renderer, params }) {
 
     dispose() {
       scene.remove(group);
-      scene.remove(lightMarker);
-      lightMarkerGeo.dispose();
-      lightMarkerMat.dispose();
 
       if (facetMesh) {
         facetMesh.geometry.dispose();
