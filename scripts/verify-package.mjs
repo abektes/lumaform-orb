@@ -140,24 +140,41 @@ try {
   // Types resolve through the exports map separately from the code, so every
   // import above can pass while a TypeScript app fails on its first line.
   run('npm', ['install', '--no-audit', '--no-fund', '--ignore-scripts', 'typescript@5'], scratch);
+  // What the studio exports, loaded the way an app would: as a JSON import.
+  writeFileSync(join(scratch, 'look.json'), JSON.stringify({
+    version: 2,
+    engine: 'nebula',
+    params: { glowIntensity: 0.007 },
+    states: { idle: { tempo: 1 }, thinking: { params: { color1: '#ff0000' } } },
+    initialState: 'idle',
+    transition: { durationMs: 600, easing: 'easeInOut' },
+  }));
   writeFileSync(join(scratch, 'consumer.ts'), `
-    import { createOrb } from '${PACKAGE}';
+    import { createOrb, getEngineEntry, ENGINE_PARAM_DEFINITIONS, OrbRuntime } from '${PACKAGE}';
+    import config from './look.json' with { type: 'json' };
     import { nebula } from '${PACKAGE}/engines';
     import { createAudioInput, createLevelFollower, rmsFromTimeDomain } from '${PACKAGE}/audio';
-    const orb = createOrb(document.body, { engines: { nebula } });
+    const orb = createOrb(document.body, { engines: { nebula }, config });
+    const loaded: string | null = orb.loadConfig(config).engine;
+    const runtime = new OrbRuntime(document.body);
+    runtime.advance(1 / 60);
+    runtime.render();
+    // @ts-expect-error an unknown id gives null, which has to be handled
+    getEngineEntry('nope').name;
+    const role = ENGINE_PARAM_DEFINITIONS.tesseract.colorStrut.paletteRole;
     const mic = createAudioInput({ attack: 0.4 });
     const started: Promise<boolean> = mic.startMic();
     orb.setAudioSource(mic);
     const level: number = createLevelFollower().push(rmsFromTimeDomain(new Uint8Array(8)));
     // @ts-expect-error a follower is not an audio source; proves these are not 'any'
     orb.setAudioSource(createLevelFollower());
-    export { started, level };
+    export { loaded, role, started, level };
   `);
   for (const [resolution, module] of [['bundler', 'esnext'], ['nodenext', 'nodenext']]) {
     let errors = '';
     try {
       run('npx', ['--no-install', 'tsc', '--noEmit', '--strict', '--target', 'es2022',
-        '--module', module, '--moduleResolution', resolution, 'consumer.ts'], scratch);
+        '--resolveJsonModule', '--module', module, '--moduleResolution', resolution, 'consumer.ts'], scratch);
     } catch (error) {
       errors = String(error.stdout || error.stderr || error).slice(0, 600);
     }

@@ -19,6 +19,8 @@ export interface ParamDef {
    * what configs store and never changes; the label is what a picker shows.
    */
   optionLabels?: Readonly<Record<string, string>>;
+  /** 'fixed' marks a colour that palette tools should leave alone. */
+  paletteRole?: 'fixed';
 }
 
 export type ParamSchema = Record<string, ParamDef>;
@@ -57,7 +59,11 @@ export interface OrbConfig {
   modulation?: Record<string, unknown>;
   states?: Record<string, { params?: ParamValues; tempo?: number }>;
   initialState?: string;
-  transition?: Partial<OrbTransition>;
+  /**
+   * `easing` also takes any string, because a config imported as JSON has no
+   * narrower type. An unknown name falls back to the default.
+   */
+  transition?: { durationMs?: number; easing?: OrbTransition['easing'] | (string & {}) };
 }
 
 /** A state as read back: a patch over the base look, plus a tempo. */
@@ -141,7 +147,7 @@ export type EngineFactory = (context: {
 
 /**
  * The runtime. Owns no frame loop: call `tick(delta)`, or `advance(delta)` and
- * `render(delta)` separately when you need to interleave your own work.
+ * `render()` separately when you need to interleave your own work.
  */
 export declare class OrbRuntime {
   constructor(container: HTMLElement, options?: RuntimeOptions);
@@ -169,7 +175,8 @@ export declare class OrbRuntime {
     modulation?: Record<string, unknown>;
   }): void;
   advance(delta: number): unknown;
-  render(delta: number): void;
+  /** Draws the frame the last `advance()` set up. */
+  render(): void;
   tick(delta: number): void;
   setAudioSource(source: AudioSource | null): void;
   dispose(): void;
@@ -204,7 +211,11 @@ export interface Orb {
     modulation?: Record<string, unknown>;
   }): boolean;
   setParams(params: ParamValues, global?: Record<string, unknown>): void;
-  loadConfig(config: OrbConfig, options?: { state?: string }): { engine: string; dropped: string[] };
+  loadConfig(config: OrbConfig, options?: { state?: string }): {
+    /** null when the config names no engine, or one that was not registered. */
+    engine: string | null;
+    dropped: string[];
+  };
   /** Eases toward a named state; false, and a warning, for an unknown name. */
   setState(name: string, options?: Partial<OrbTransition>): boolean;
   readonly state: string | null;
@@ -217,9 +228,9 @@ export declare function createOrb(container: HTMLElement, options?: CreateOrbOpt
 
 export declare const ENGINE_CATALOG: readonly CatalogEntry[];
 export declare const ENGINE_TYPES: Record<string, string>;
-export declare const ENGINE_INFO: Record<string, Omit<CatalogEntry, 'params'>>;
+export declare const ENGINE_INFO: Record<string, Pick<CatalogEntry, 'id' | 'name' | 'badge' | 'description'>>;
 export declare const ENGINE_PARAM_DEFINITIONS: Record<string, ParamSchema>;
-export declare function getEngineEntry(id: string): CatalogEntry | undefined;
+export declare function getEngineEntry(id: string): CatalogEntry | null;
 export declare function getDefaultEngineParams(engineType: string): ParamValues;
 export declare function getDefaultPresetName(id: string): string;
 export declare function defaultEngineBags(): Record<string, ParamValues>;
