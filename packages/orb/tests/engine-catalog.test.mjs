@@ -35,7 +35,6 @@ const colorPattern = /^#[0-9a-f]{6}$/i;
 // Shared maths that lives beside the engines but is not an engine.
 const HELPER_ENGINE_FILES = new Set([
   'curl-drift-field.js',
-  'murmuration-simulation.js',
   'tesseract-projection.js',
 ]);
 

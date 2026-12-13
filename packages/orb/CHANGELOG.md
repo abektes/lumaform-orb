@@ -8,7 +8,11 @@ Changes land under `[Unreleased]` as they merge; [docs/RELEASING.md](https://git
 
 ## [0.4.0] - 2026-12-14
 
-Mostly repairs to the engines 0.3.0 added. Every config still loads, but some saved looks will render differently; the entries below say which.
+Removes six engines and repairs most of those 0.3.0 added. A config for a remaining engine still loads, but some saved looks will render differently; the entries below say which.
+
+### Removed
+
+- Six engines: `vocalis`, `chromasphere`, `murmuration`, `coronaveil`, `aetheria` and `ferrotrails`, leaving 39. Importing one from `@lumaform/orb/engines` fails, and a config that names one no longer loads: `parseConfigFile` refuses it when given the catalog's ids. To keep using one, stay on 0.3.1.
 
 ### Changed
 

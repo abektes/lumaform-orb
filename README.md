@@ -1,9 +1,9 @@
 # Lumaform Orb
 
-<p align="center"><img src="https://raw.githubusercontent.com/abektes/lumaform-orb/main/docs/media/orbs.webp" width="480" alt="Four Lumaform orbs looping: Gyroid Nebula, Corona Veil, Vocalis and Hopf Fibration"></p>
-<p align="center"><sub>Gyroid Nebula · Corona Veil · Vocalis · Hopf Fibration — <a href="https://orb.lumaform.xyz">try all forty-five in the studio</a></sub></p>
+<p align="center"><img src="https://raw.githubusercontent.com/abektes/lumaform-orb/main/docs/media/orbs-2.webp" width="480" alt="Four Lumaform orbs looping: Gyroid Nebula, Luminous Mosaic, Regard and Hopf Fibration"></p>
+<p align="center"><sub>Gyroid Nebula · Luminous Mosaic · Regard · Hopf Fibration — <a href="https://orb.lumaform.xyz">try all thirty-nine in the studio</a></sub></p>
 
-A WebGL exploration tool for designing animated AI-assistant orbs — the kind of ambient, reactive visual an assistant uses to show what it is doing. Forty-five shader engines, one parameter schema, one render loop.
+A WebGL exploration tool for designing animated AI-assistant orbs — the kind of ambient, reactive visual an assistant uses to show what it is doing. Thirty-nine shader engines, one parameter schema, one render loop.
 
 It is **not** a component library and not a design system. It is an instrument for finding out what is possible.
 
@@ -39,7 +39,7 @@ npm run build
 npm test
 ```
 
-Tests are plain Node scripts with no framework — pure logic (mutation maths, modulation, config parsing, palettes) is deliberately extracted into DOM-free modules so it can be run this way. There are 72 of them, 39 covering the runtime and 33 the studio.
+Tests are plain Node scripts with no framework — pure logic (mutation maths, modulation, config parsing, palettes) is deliberately extracted into DOM-free modules so it can be run this way. There are 68 of them, 35 covering the runtime and 33 the studio.
 
 ## Stack
 
@@ -84,22 +84,16 @@ Each is a self-contained factory that builds into a scene it is handed, animates
 | `flux` — Flux Ribbon | Travelling wave | 19 |
 | `aqueous` — Aqueous | Refractive body | 17 |
 | `curldrift` — Curl Drift | Advected flow | 17 |
-| `murmuration` — Murmuration | Emergent swarm | 18 |
 | `filament` — Filament Lattice | Spring network | 14 |
 | `prismbloom` — Prism Bloom | Crystalline flora | 14 |
-| `coronaveil` — Corona Veil | Aurora membrane | 16 |
 | `echorings` — Echo Rings | Signal memory | 16 |
-| `ferrotrails` — Ferro Trails | Ferrofluid | 18 |
-| `chromasphere` — Chromasphere | Liquid chrome | 20 |
-| `vocalis` — Vocalis | Vocal diaphragm | 20 |
-| `aetheria` — Aetheria | Fluid pearl | 14 |
 | `superposition` — Superposition | Quantum wavepacket | 14 |
 | `synthesis` — Synthesis | Merging bodies | 15 |
 | `regard` — Regard | Attentive gaze — the one engine with a front | 16 |
 
-Load any of them directly with `?engine=<id>`, e.g. `http://localhost:5173/?engine=chromasphere`.
+Load any of them directly with `?engine=<id>`, e.g. `http://localhost:5173/?engine=regard`.
 
-Five are **stateful** — Murmuration, Curl Drift, Filament Lattice, Echo Rings and Regard carry bounded history, so settle, overshoot, propagation and hesitation emerge from the simulation rather than being painted on. The rest compute their pose as a function of time.
+Four are **stateful** — Curl Drift, Filament Lattice, Echo Rings and Regard carry bounded history, so settle, overshoot, propagation and hesitation emerge from the simulation rather than being painted on. The rest compute their pose as a function of time.
 
 ## What the tool is good at
 
@@ -131,7 +125,7 @@ Eleven tabs: Presets, Findings, Rehearsal, Colors, Geometry, Motion, Motion Lab,
 
 Colors, Geometry and Motion are generated entirely from each engine's schema — there is no per-engine control code. An engine's `section` assignment is a behavioural declaration, not a tab name: `geometry` means "may rebuild geometry, therefore never modulated". See [docs/ENGINE-AUTHORING.md](docs/ENGINE-AUTHORING.md) §3.
 
-130 curated presets ship across the engines.
+109 curated presets ship across the engines.
 
 ## Using the microphone
 
@@ -168,7 +162,7 @@ the canvas it added.
 
 **You import the engines you want.** `createOrb` never reaches for the catalog's
 factories, and catalog entries name theirs as a string rather than binding it, so
-reading a parameter schema does not drag in all forty-five engines and their
+reading a parameter schema does not drag in all thirty-nine engines and their
 geometry. The import list is the bundle: name one engine, ship one engine.
 
 Defaults are the embed's, not the studio's — no drag-to-rotate, no auto-rotation,

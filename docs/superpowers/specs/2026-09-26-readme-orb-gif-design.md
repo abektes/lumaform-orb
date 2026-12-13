@@ -1,5 +1,7 @@
 # README orb preview — design
 
+> **Since 0.4.0:** Corona Veil and Vocalis were cut, so the READMEs now show `docs/media/orbs-2.webp`: Nebula, Luminous Mosaic (`mosaic`), Regard (`regard`), Hopf. It has a new filename because npm's 0.3.1 page still loads `orbs.webp` with the old caption. Capture Hopf at 1200 px and scale it down: its lines are a fixed pixel width, so a 400 px render crowds them and the bloom greys the whole tile.
+
 ## Why
 
 Both READMEs describe a visual library in text only. A reviewer's first reaction was to ask for a preview; a short loop answers "what does this look like" before anyone installs anything.

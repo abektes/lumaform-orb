@@ -26,7 +26,7 @@ It is explicitly **not** a component library, not an embeddable runtime, and not
 
 ## Positioning
 
-Forty-five independent shader engines — wireframes, raymarchers, particle swarms, spring networks, physical bodies — all driven through **one parameter schema and one render loop**. Adding an engine is one file plus one catalog entry; the schema alone generates every control in the panel.
+Thirty-nine independent shader engines — wireframes, raymarchers, particle swarms, spring networks, physical bodies — all driven through **one parameter schema and one render loop**. Adding an engine is one file plus one catalog entry; the schema alone generates every control in the panel.
 
 The mechanism a neighbouring tool could not truthfully copy is the combination of that uniformity with instruments built for comparison rather than for authoring:
 
