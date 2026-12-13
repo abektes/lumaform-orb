@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { createHaloShell } from '../core/halo-shell.js';
 import { LONG_PERIOD, SURFACE_MOTION_GLSL } from '../core/surface-motion.js';
 
 // Scroll Dome — ornate scrollwork curling over a rolling sphere.
@@ -41,7 +42,6 @@ export function createScrollDomeEngine({ scene, camera, params }) {
     uniforms: {
       uDriftPhase: { value: 0.0 },
       uCounterPhase: { value: 0.0 },
-      uBreathePhase: { value: 0.0 },
       uDitherPhase: { value: 0.0 },
       uPulse: { value: 0.0 },
       cameraWorldMatrix: { value: camera.matrixWorld },
@@ -59,7 +59,6 @@ export function createScrollDomeEngine({ scene, camera, params }) {
       uGain: { value: currentParams.gain },
       uRim: { value: currentParams.rim },
       uLight: { value: currentParams.light },
-      uSwell: { value: currentParams.swell },
       uPointer: { value: new THREE.Vector2(0, 0) },
     },
     vertexShader: `
@@ -69,7 +68,6 @@ export function createScrollDomeEngine({ scene, camera, params }) {
     fragmentShader: `
       uniform float uDriftPhase;
       uniform float uCounterPhase;
-      uniform float uBreathePhase;
       uniform float uDitherPhase;
       uniform float uPulse;
       uniform vec3 uColor1;
@@ -85,7 +83,6 @@ export function createScrollDomeEngine({ scene, camera, params }) {
       uniform float uGain;
       uniform float uRim;
       uniform float uLight;
-      uniform float uSwell;
       uniform vec2 uPointer;
 
       uniform mat4 cameraWorldMatrix;
@@ -143,8 +140,7 @@ ${SURFACE_MOTION_GLSL}
         vec3 rd = normalize((cameraWorldMatrix * vec4(viewPos.xyz, 0.0)).xyz);
         vec3 ro = cameraPosition;
 
-        float breathe = 1.0 + uSwell * cos(uBreathePhase) + uPulse * 0.05;
-        float radius = uRadius * breathe;
+        float radius = uRadius;
 
         vec2 hit = intersectSphere(ro, rd, radius);
         if (hit.y <= 0.0) { gl_FragColor = vec4(0.0); return; }
@@ -200,56 +196,14 @@ ${SURFACE_MOTION_GLSL}
   fullScreenQuad.renderOrder = 0;
   scene.add(fullScreenQuad);
 
-  const haloMaterial = new THREE.ShaderMaterial({
-    uniforms: {
-      glowColor: { value: new THREE.Color(currentParams.color1) },
-      glowStrength: { value: currentParams.haloStrength },
-    },
-    vertexShader: `
-      varying vec3 vNormal;
-      varying vec3 vViewPosition;
-      void main() {
-        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        vNormal = normalize(normalMatrix * normal);
-        vViewPosition = -mvPosition.xyz;
-        gl_Position = projectionMatrix * mvPosition;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 glowColor;
-      uniform float glowStrength;
-      varying vec3 vNormal;
-      varying vec3 vViewPosition;
-      void main() {
-        vec3 normal = normalize(vNormal);
-        vec3 viewDir = normalize(vViewPosition);
-        float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.0);
-        float innerFade = smoothstep(1.0, 0.82, max(dot(viewDir, normal), 0.0));
-        gl_FragColor = vec4(glowColor, fresnel * innerFade * glowStrength);
-      }
-    `,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.FrontSide,
-  });
-
-  const haloMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(BASE_RADIUS * 1.03, 48, 48),
-    haloMaterial
-  );
-  haloMesh.renderOrder = 1;
-  scene.add(haloMesh);
+  const halo = createHaloShell({ color: currentParams.color1, strength: currentParams.haloStrength });
+  scene.add(halo.mesh);
 
   let pulseValue = 0;
   const phaseTracker = createPhaseTracker();
 
   function applyParams(n) {
     Object.assign(currentParams, n);
-    if (n.radius !== undefined) {
-      material.uniforms.uRadius.value = n.radius;
-      haloMesh.scale.setScalar(n.radius / BASE_RADIUS);
-    }
     if (n.edgeFade !== undefined) material.uniforms.uEdgeFade.value = n.edgeFade;
     if (n.patternScale !== undefined) material.uniforms.uScale.value = n.patternScale;
     if (n.patternZoom !== undefined) material.uniforms.uZoom.value = n.patternZoom;
@@ -259,14 +213,13 @@ ${SURFACE_MOTION_GLSL}
     if (n.gain !== undefined) material.uniforms.uGain.value = n.gain;
     if (n.rim !== undefined) material.uniforms.uRim.value = n.rim;
     if (n.light !== undefined) material.uniforms.uLight.value = n.light;
-    if (n.swell !== undefined) material.uniforms.uSwell.value = n.swell;
     if (n.color1) {
       material.uniforms.uColor1.value.set(n.color1);
-      haloMaterial.uniforms.glowColor.value.set(n.color1);
+      halo.set({ color: n.color1 });
     }
     if (n.color2) material.uniforms.uColor2.value.set(n.color2);
     if (n.rimColor) material.uniforms.uRimColor.value.set(n.rimColor);
-    if (n.haloStrength !== undefined) haloMaterial.uniforms.glowStrength.value = n.haloStrength;
+    if (n.haloStrength !== undefined) halo.set({ strength: n.haloStrength });
   }
 
   return {
@@ -278,7 +231,11 @@ ${SURFACE_MOTION_GLSL}
 
       material.uniforms.uDriftPhase.value = phaseTracker.phase('drift', currentParams.swirlRate, LONG_PERIOD);
       material.uniforms.uCounterPhase.value = phaseTracker.phase('counter', currentParams.counterSpin, LONG_PERIOD);
-      material.uniforms.uBreathePhase.value = phaseTracker.phase('breathe', currentParams.breatheRate);
+      // The shader and the halo get one radius, so neither can drift from the other.
+      const breathePhase = phaseTracker.phase('breathe', currentParams.breatheRate);
+      const radius = currentParams.radius * (1 + currentParams.swell * Math.cos(breathePhase) + pulseValue * 0.05);
+      material.uniforms.uRadius.value = radius;
+      halo.fit(radius);
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);
       material.uniforms.uPulse.value = pulseValue;
       material.uniforms.uPointer.value.copy(pointer);
@@ -292,11 +249,10 @@ ${SURFACE_MOTION_GLSL}
 
     dispose() {
       scene.remove(fullScreenQuad);
-      scene.remove(haloMesh);
+      scene.remove(halo.mesh);
       material.dispose();
-      haloMaterial.dispose();
       fullScreenQuad.geometry.dispose();
-      haloMesh.geometry.dispose();
+      halo.dispose();
     },
   };
 }

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createPhaseTracker, decay } from '../core/phase.js';
+import { createHaloShell } from '../core/halo-shell.js';
 import { LONG_PERIOD } from '../core/surface-motion.js';
 
 // Nacre — mother-of-pearl contour bands, each layer its own hue.
@@ -82,7 +83,6 @@ export function createNacreEngine({ scene, camera, params }) {
       uContrast: { value: currentParams.contrast },
       uLight: { value: currentParams.light },
       uRim: { value: currentParams.rim },
-      uBreatheAmp: { value: currentParams.breatheAmp },
       uPointer: { value: new THREE.Vector2(0, 0) },
       uMarchQuality: { value: 1.0 },
     },
@@ -121,7 +121,6 @@ export function createNacreEngine({ scene, camera, params }) {
       uniform float uContrast;
       uniform float uLight;
       uniform float uRim;
-      uniform float uBreatheAmp;
       uniform vec2 uPointer;
       uniform float uMarchQuality;
 
@@ -230,8 +229,7 @@ export function createNacreEngine({ scene, camera, params }) {
         vec3 rd = normalize((cameraWorldMatrix * vec4(viewPos.xyz, 0.0)).xyz);
         vec3 ro = cameraPosition;
 
-        float breathe = 1.0 + uBreatheAmp * cos(uBreathePhase) + uPulse * 0.06;
-        float radius = uRadius * breathe;
+        float radius = uRadius;
 
         vec2 hit = intersectSphere(ro, rd, radius);
         if (hit.y <= 0.0) {
@@ -342,47 +340,8 @@ export function createNacreEngine({ scene, camera, params }) {
   fullScreenQuad.renderOrder = 0;
   scene.add(fullScreenQuad);
 
-  // Fresnel halo shell — the atmosphere cue every orb in this repo leans on.
-  const haloMaterial = new THREE.ShaderMaterial({
-    uniforms: {
-      glowColor: { value: new THREE.Color(currentParams.colorSheen) },
-      glowStrength: { value: currentParams.haloStrength },
-    },
-    vertexShader: `
-      varying vec3 vNormal;
-      varying vec3 vViewPosition;
-      void main() {
-        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
-        vNormal = normalize(normalMatrix * normal);
-        vViewPosition = -mvPosition.xyz;
-        gl_Position = projectionMatrix * mvPosition;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 glowColor;
-      uniform float glowStrength;
-      varying vec3 vNormal;
-      varying vec3 vViewPosition;
-      void main() {
-        vec3 normal = normalize(vNormal);
-        vec3 viewDir = normalize(vViewPosition);
-        float fresnel = pow(1.0 - max(dot(viewDir, normal), 0.0), 3.0);
-        float innerFade = smoothstep(1.0, 0.82, max(dot(viewDir, normal), 0.0));
-        gl_FragColor = vec4(glowColor, fresnel * innerFade * glowStrength);
-      }
-    `,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-    side: THREE.FrontSide,
-  });
-
-  const haloMesh = new THREE.Mesh(
-    new THREE.SphereGeometry(BASE_RADIUS * 1.03, 48, 48),
-    haloMaterial
-  );
-  haloMesh.renderOrder = 1;
-  scene.add(haloMesh);
+  const halo = createHaloShell({ color: currentParams.colorSheen, strength: currentParams.haloStrength });
+  scene.add(halo.mesh);
 
   let pulseValue = 0;
   const phaseTracker = createPhaseTracker();
@@ -390,10 +349,6 @@ export function createNacreEngine({ scene, camera, params }) {
   function applyParams(newParams) {
     Object.assign(currentParams, newParams);
 
-    if (newParams.radius !== undefined) {
-      material.uniforms.uRadius.value = newParams.radius;
-      haloMesh.scale.setScalar(newParams.radius / BASE_RADIUS);
-    }
     if (newParams.edgeFade !== undefined) {
       material.uniforms.uEdgeFade.value = newParams.edgeFade;
     }
@@ -436,9 +391,6 @@ export function createNacreEngine({ scene, camera, params }) {
     if (newParams.rim !== undefined) {
       material.uniforms.uRim.value = newParams.rim;
     }
-    if (newParams.breatheAmp !== undefined) {
-      material.uniforms.uBreatheAmp.value = newParams.breatheAmp;
-    }
     if (newParams.colorDeep) {
       material.uniforms.uColorDeep.value.set(newParams.colorDeep);
     }
@@ -450,10 +402,10 @@ export function createNacreEngine({ scene, camera, params }) {
     }
     if (newParams.colorSheen) {
       material.uniforms.uColorSheen.value.set(newParams.colorSheen);
-      haloMaterial.uniforms.glowColor.value.set(newParams.colorSheen);
+      halo.set({ color: newParams.colorSheen });
     }
     if (newParams.haloStrength !== undefined) {
-      haloMaterial.uniforms.glowStrength.value = newParams.haloStrength;
+      halo.set({ strength: newParams.haloStrength });
     }
   }
 
@@ -478,10 +430,12 @@ export function createNacreEngine({ scene, camera, params }) {
       // Consumed as ph * 0.02 inside fract() -> period 1 / 0.02 keeps the
       // wrap invisible.
       material.uniforms.uIrisPhase.value = phaseTracker.phase('iris', 0.1, 50.0);
-      material.uniforms.uBreathePhase.value = phaseTracker.phase(
-        'breathe',
-        currentParams.breatheRate
-      );
+      // The shader and the halo get one radius, so neither can drift from the other.
+      const breathePhase = phaseTracker.phase('breathe', currentParams.breatheRate);
+      const radius = currentParams.radius * (1 + currentParams.breatheAmp * Math.cos(breathePhase) + pulseValue * 0.06);
+      material.uniforms.uRadius.value = radius;
+      halo.fit(radius);
+      material.uniforms.uBreathePhase.value = breathePhase;
       material.uniforms.uDitherPhase.value = phaseTracker.phase('dither', 9.7);
       material.uniforms.uPulse.value = pulseValue;
       material.uniforms.uPointer.value.copy(pointer);
@@ -503,11 +457,10 @@ export function createNacreEngine({ scene, camera, params }) {
 
     dispose() {
       scene.remove(fullScreenQuad);
-      scene.remove(haloMesh);
+      scene.remove(halo.mesh);
       material.dispose();
-      haloMaterial.dispose();
       fullScreenQuad.geometry.dispose();
-      haloMesh.geometry.dispose();
+      halo.dispose();
     },
   };
 }
